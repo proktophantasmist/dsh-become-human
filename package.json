@@ -1,0 +1,25 @@
+{
+  "name": "dsh-sansan-humanize",
+  "version": "0.1.0",
+  "description": "三三的输出拦截与改稿（探路版）：在 llm/stream 外面接住每一次模型调用的流，整段缓冲后原样放出，同时把正文、块类型、结束原因记到 capture/llm-capture.jsonl。这一版只扒不改，用来验证能不能在正文出去之前拿到它。",
+  "type": "module",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "license": "MIT",
+  "dsh": {
+    "bundle": {
+      "patch": "cordis.patch.yml"
+    },
+    "engines": {
+      "dsh": ">=0.2.2-rc.1"
+    }
+  }
+}

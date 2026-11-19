@@ -1,0 +1,11 @@
+# 白名单：先全挡，再点名放行
+*
+!/.gitignore
+!/README.md
+!/package.json
+!/cordis.patch.yml
+!/lib/
+!/lib/**
+
+# 抓下来的正文是本地留档，不进 git
+capture/

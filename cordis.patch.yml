@@ -1,0 +1,7 @@
+# dsh-sansan-humanize bundle patch
+#
+# 探路版 0.1.0：只观察，不改正文。
+# 本 overlay 必须是顶层 YAML 数组（DSH 安装校验硬要求）。
+- insert:
+    - id: dsh-sansan-humanize
+      name: dsh-sansan-humanize
