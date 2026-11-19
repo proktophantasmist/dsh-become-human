@@ -1,7 +1,7 @@
 {
   "name": "dsh-sansan-humanize",
-  "version": "0.1.0",
-  "description": "三三的输出拦截与改稿（探路版）：在 llm/stream 外面接住每一次模型调用的流，整段缓冲后原样放出，同时把正文、块类型、结束原因记到 capture/llm-capture.jsonl。这一版只扒不改，用来验证能不能在正文出去之前拿到它。",
+  "version": "0.2.0",
+  "description": "三三的输出拦截与改稿：在 llm/stream 外面接住每一次模型调用的流。认出要开口跟人说的话就把第一稿按住，背后重发一次让它重说，只放第二遍出去。每一次调用照样记到 capture/llm-capture.jsonl，方便回头查。",
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
