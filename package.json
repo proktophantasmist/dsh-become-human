@@ -1,6 +1,6 @@
 {
   "name": "dsh-sansan-humanize",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "三三的出口检查，三件活合成一件：每轮开口前往系统提示里插一段思考总纲（原 dsh-sansan-thoughtflow），回复生成时在 llm/stream 外面按住第一稿做退稿检查、只放出改好的那版，会话头常驻显示上一轮被退稿几次。设置页能改总纲和改稿提示词，存完下一轮就生效。每一次调用照样记进 capture/llm-capture.jsonl。",
   "type": "module",
   "main": "./lib/index.js",
