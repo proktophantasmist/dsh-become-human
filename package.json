@@ -1,6 +1,6 @@
 {
   "name": "dsh-sansan-humanize",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "三三的输出拦截与改稿：在 llm/stream 外面接住每一次模型调用的流。认出要开口跟人说的话就把第一稿按住，背后重发一次让它重说，只放第二遍出去。改稿提示词在设置页里能改、能存、能恢复默认，保存后下一次拦截就生效。每一次调用照样记到 capture/llm-capture.jsonl，方便回头查。",
   "type": "module",
   "main": "./lib/index.js",
