@@ -440,7 +440,8 @@ window.__ModuleLoader__.load({
     }
 
     /** 设置页里那块统计：跟会话头同一个数据源，展开说清上一轮怎么回事。 */
-    function StatsCard() {
+    function createStatsCard(t) {
+      return function StatsCard() {
       var state = React.useState({ loading: true, data: null, error: '' })
       var view = state[0]
       var setView = state[1]
@@ -493,10 +494,12 @@ window.__ModuleLoader__.load({
         )
       }
       return h('div', { style: S.card }, children)
+      }
     }
 
     /** 会话头右侧那个常驻徽标。 */
-    function HeaderBadge() {
+    function createHeaderBadge(t) {
+      return function HeaderBadge() {
       var state = React.useState(null)
       var stat = state[0]
       var setStat = state[1]
@@ -528,6 +531,7 @@ window.__ModuleLoader__.load({
       var tip = fill(t('badge_title'), 't', clock(stat.at))
       tip = fill(tip, 'n', n)
       return h('span', { style: n === 0 ? S.badgeZero : S.badgeWarn, title: tip }, label)
+      }
     }
 
     function apply(ctx) {
@@ -552,6 +556,9 @@ window.__ModuleLoader__.load({
         canReset: true,
         showSource: true,
       })
+
+      var StatsCard = createStatsCard(t)
+      var HeaderBadge = createHeaderBadge(t)
 
       function Page() {
         return h(
