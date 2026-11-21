@@ -7,6 +7,8 @@
 !/client.js
 !/lib/
 !/lib/**
+!/test/
+!/test/**
 
 # 抓下来的正文是本地留档，不进 git
 capture/

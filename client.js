@@ -31,6 +31,7 @@ window.__ModuleLoader__.load({
     var API_PROMPT = '/api/dsh-sansan-humanize/prompt'
     var API_THOUGHTFLOW = '/api/dsh-sansan-humanize/thoughtflow'
     var API_STATS = '/api/dsh-sansan-humanize/stats'
+    var API_WORKSPACES = '/api/dsh-sansan-humanize/workspaces'
 
     var zh = {
       nav: '出口检查',
@@ -86,6 +87,17 @@ window.__ModuleLoader__.load({
       badge_zero: '退稿 0',
       badge_count: '退稿 {n}',
       badge_title: '上一轮被退 {n} 次 · {t}',
+
+      workspace_title: '不审稿的工作区',
+      workspace_intro: '勾掉的工作区里，三三的回复原样放出去，不查语气、不查标点，也不改稿。qq 聊天这种正文根本不会发进消息的会话，就适合放进来。',
+      workspace_none: '还没有勾掉任何工作区，这里的会话都照常审稿。',
+      workspace_pick: '选一个工作区加进来',
+      workspace_empty: '还没有工作区，或者这个 dsh 里一个都没建。',
+      workspace_sessions: '{n} 个会话',
+      workspace_remove: '移出',
+      workspace_saved: '存好了，下一轮就按这份名单走。',
+      workspace_load_failed: '读不到：{msg}',
+      workspace_save_failed: '存不进：{msg}',
     }
 
     var en = {
@@ -142,6 +154,17 @@ window.__ModuleLoader__.load({
       badge_zero: 'rewrite 0',
       badge_count: 'rewrite {n}',
       badge_title: '{n} rewrite(s) last turn · {t}',
+
+      workspace_title: 'Workspaces without review',
+      workspace_intro: 'Replies from the workspaces checked here are released as-is: no tone check, no punctuation check, no rewrite. Sessions whose text never reaches the chat, like QQ, belong here.',
+      workspace_none: 'No workspace is skipped yet; every session here is still checked.',
+      workspace_pick: 'Add a workspace',
+      workspace_empty: 'No workspaces yet, or none registered in this dsh.',
+      workspace_sessions: '{n} session(s)',
+      workspace_remove: 'Remove',
+      workspace_saved: 'Saved. Effective from the next turn.',
+      workspace_load_failed: 'Cannot load: {msg}',
+      workspace_save_failed: 'Cannot save: {msg}',
     }
 
     var S = {
@@ -201,6 +224,24 @@ window.__ModuleLoader__.load({
         color: '#fff',
         fontSize: 13,
         cursor: 'pointer',
+      },
+      select: {
+        padding: '6px 10px',
+        borderRadius: 'var(--dsw-radius-md)',
+        border: '1px solid var(--dsw-alias-border-l3)',
+        background: 'var(--dsw-alias-bg-layer-3)',
+        color: 'var(--dsw-alias-label-primary)',
+        fontSize: 13,
+        maxWidth: 520,
+      },
+      chipBtn: {
+        border: 'none',
+        background: 'transparent',
+        color: 'var(--dsw-alias-label-tertiary)',
+        cursor: 'pointer',
+        fontSize: 14,
+        padding: 0,
+        lineHeight: 1,
       },
       err: { margin: 0, fontSize: 12, color: 'var(--dsw-alias-state-error-primary)' },
       ok: { margin: 0, fontSize: 12, color: 'var(--dsw-alias-state-business-primary)' },
@@ -534,6 +575,169 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /** 设置页那块「不审稿的工作区」：下拉加一个，已选的逐个移出。 */
+    function createWorkspaceCard(t) {
+      return function WorkspaceCard() {
+        var state = React.useState({ loading: true, workspaces: [], selected: [], error: '', notice: '', busy: false })
+        var view = state[0]
+        var setView = state[1]
+
+        function adopt(body) {
+          setView({
+            loading: false,
+            workspaces: Array.isArray(body.workspaces) ? body.workspaces : [],
+            selected: Array.isArray(body.selected) ? body.selected : [],
+            error: '',
+            notice: '',
+            busy: false,
+          })
+        }
+
+        function load() {
+          readJson(API_WORKSPACES)
+            .then(function (body) {
+              if (!body || body.ok !== true) throw new Error((body && body.error) || 'bad response')
+              adopt(body)
+            })
+            .catch(function (err) {
+              setView({
+                loading: false,
+                workspaces: [],
+                selected: [],
+                error: fill(t('workspace_load_failed'), 'msg', (err && err.message) || String(err)),
+                notice: '',
+                busy: false,
+              })
+            })
+        }
+
+        React.useEffect(function () {
+          load()
+        }, [])
+
+        function save(next) {
+          setView(function (prev) {
+            return Object.assign({}, prev, { busy: true, error: '', notice: '' })
+          })
+          fetch(API_WORKSPACES, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ selected: next }),
+          })
+            .then(function (res) {
+              return res.json()
+            })
+            .then(function (body) {
+              if (!body || body.ok !== true) throw new Error((body && body.error) || 'bad response')
+              adopt(body)
+              setView(function (prev) {
+                return Object.assign({}, prev, { notice: t('workspace_saved') })
+              })
+            })
+            .catch(function (err) {
+              setView(function (prev) {
+                return Object.assign({}, prev, {
+                  busy: false,
+                  error: fill(t('workspace_save_failed'), 'msg', (err && err.message) || String(err)),
+                })
+              })
+            })
+        }
+
+        function add(id) {
+          if (!id || view.selected.indexOf(id) !== -1) return
+          save(view.selected.concat([id]))
+        }
+
+        function remove(id) {
+          save(
+            view.selected.filter(function (item) {
+              return item !== id
+            }),
+          )
+        }
+
+        if (view.loading) {
+          return h(
+            'div',
+            { style: S.card },
+            h('h2', { style: S.title }, t('workspace_title')),
+            h('p', { style: S.sub }, t('loading')),
+          )
+        }
+
+        var byId = {}
+        view.workspaces.forEach(function (item) {
+          byId[item.id] = item
+        })
+
+        var chips = view.selected.map(function (id) {
+          var item = byId[id]
+          var label = item ? item.title || item.path : id
+          return h(
+            'span',
+            { key: id, style: S.chip },
+            label,
+            h(
+              'button',
+              {
+                style: S.chipBtn,
+                disabled: view.busy,
+                title: t('workspace_remove'),
+                onClick: function () {
+                  remove(id)
+                },
+              },
+              '×',
+            ),
+          )
+        })
+
+        var options = view.workspaces
+          .filter(function (item) {
+            return view.selected.indexOf(item.id) === -1
+          })
+          .map(function (item) {
+            return h('option', { key: item.id, value: item.id }, item.title || item.path)
+          })
+
+        var children = [
+          h('h2', { key: 'title', style: S.title }, t('workspace_title')),
+          h('p', { key: 'intro', style: S.sub }, t('workspace_intro')),
+        ]
+        children.push(
+          view.selected.length === 0
+            ? h('p', { key: 'none', style: S.sub }, t('workspace_none'))
+            : h('div', { key: 'chips', style: S.counters }, chips),
+        )
+        if (options.length === 0 && view.selected.length === 0) {
+          children.push(h('p', { key: 'empty', style: S.meta }, t('workspace_empty')))
+        } else if (options.length > 0) {
+          children.push(
+            h(
+              'select',
+              {
+                key: 'pick',
+                style: S.select,
+                value: '',
+                disabled: view.busy,
+                onChange: function (event) {
+                  var value = event.target.value
+                  event.target.value = ''
+                  add(value)
+                },
+              },
+              [h('option', { key: 'ph', value: '' }, t('workspace_pick'))].concat(options),
+            ),
+          )
+        }
+        if (view.error !== '') children.push(h('p', { key: 'err', style: S.err }, view.error))
+        else if (view.notice !== '') children.push(h('p', { key: 'ok', style: S.ok }, view.notice))
+
+        return h('div', { style: S.card }, children)
+      }
+    }
+
     function apply(ctx) {
       ctx.effect(() => ctx.locale.register(NS, { zh: zh, en: en }), 'dsh-sansan-humanize: dictionaries')
       var t = ctx.locale.bind(NS)
@@ -559,6 +763,7 @@ window.__ModuleLoader__.load({
 
       var StatsCard = createStatsCard(t)
       var HeaderBadge = createHeaderBadge(t)
+      var WorkspaceCard = createWorkspaceCard(t)
 
       function Page() {
         return h(
@@ -572,6 +777,7 @@ window.__ModuleLoader__.load({
           ),
           h(ThoughtflowEditor, {}),
           h(PromptEditor, {}),
+          h(WorkspaceCard, {}),
           h(StatsCard, {}),
         )
       }
