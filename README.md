@@ -6,7 +6,7 @@
 2. **出口检查**：在 `llm/stream` 外面接住每一次模型调用的流，认出要开口跟人说的话就把第一稿按住，判它合格不合格；不合格就不放出去，插件自己发一次独立的改稿请求把它改好，只把改好的那版放出去。
 3. **退稿计数**：会话头右侧常驻一枚小徽标，显示这个会话上一轮被退了几次。
 
-三条都能在设置页「出口检查」里看着、改着：总纲一块、改稿提示词一块、旁路改稿开关一块、统计一块。
+三条都能在设置页「出口检查」里看着、改着：总纲一块、改稿提示词一块、改稿路线一块、统计一块。
 
 ## 目录
 
@@ -33,7 +33,7 @@
 
 旁路请求靠 `purpose` 和 `Symbol.for('dsh-sansan-humanize.rewrite')` 认出自己，再经过 `llm/stream` 时原样放行，不会套娃。它不进会话、不上界面，模型那边只看得到改后的那一版，假调用一次都不会落进历史。
 
-旁路请求的模型和 key 直接用当前请求里的 `provider` / `model`，也就是 DSH 里已经配好的那个，不需要单独填凭据。
+旁路请求的线和模型是插件自己的配置，**不跟主会话走**（0.9.0 起）：默认 `deepseek-official` + `deepseek-flash` + `low`，设置页能切到 `deepseek-account`，也能换成 `deepseek-v4-pro`。主会话挂在 `opencode-go` 这类不带 reasoning 能力的转售路由上时，以前跟着它塞 `low` 会直接报 `does not support reasoning effort`，改稿一次都发不出去，最后把第一稿原样放出来；现在脱钩了，主会话用什么路由都不影响改稿。
 
 
 ## 规则表
@@ -53,7 +53,7 @@
 | GET/POST | `/api/dsh-sansan-humanize/thoughtflow` | 读/存思考总纲；存之前自动备份 |
 | GET/POST | `/api/dsh-sansan-humanize/prompt` | 读/存改稿提示词；`{ "reset": true }` 回内置默认 |
 | GET | `/api/dsh-sansan-humanize/stats` | 某个会话上一轮退稿次数、时间、最后一版挑中的规则（带 `?sessionId=`，不带就给最近一次） |
-| GET/POST | `/api/dsh-sansan-humanize/config` | 读/存改稿思考强度；存之前校验，写不进就报错 |
+| GET/POST | `/api/dsh-sansan-humanize/config` | 读/存改稿路线（`rewriteProvider` / `rewriteModel` / `rewriteReasoningEffort`）；存之前按白名单校验，不合的回退默认 |
 
 ## 抓包
 
@@ -85,3 +85,4 @@ profile 里以 link 装（`dsh plugin add link:<本目录>`），热加载，改
 - 0.8.0 删旧方案、改稿思考强度可调（2026-12-04 主人定）：伪造 `sansan_revise` 工具调用那一套（常量、函数、工具注册、拦截里的旧分支）整段删掉，`main` 分支的历史里留着；改稿请求默认 `low` 思考强度，设置页改成 `off/low/high/max` 四档，设置页原来那个「旁路改稿开/关」的切换卡一并删掉。
 - 0.8.1 修会话头徽标串号（2026-12-04 主人定）：`roundFor()` 带了 `sessionId` 却查不到记录时，不再退回去拿「最近一次」充数——切到没退过稿的会话，徽标就显示 0/idle，不会挂着隔壁会话刚退的数。
 - 0.8.2 思考总纲「四·想清楚」把 skill 提到工具前面（2026-12-04 主人定）：改成「先查上下文、记忆、现成的 skill、联网搜索、工具」，动手之前先看技能目录有没有归口的那一份，再往别处翻。
+- 0.9.0 改稿请求改走 DeepSeek 官方线，不跟主会话路由挂钩（2026-12-05 主人定）：主会话挂在 `opencode-go` 的 `deepseek-v4-pro` 上时，那模型没声明 reasoning 能力，改稿请求塞 `low` 直接报 `UNSUPPORTED_REASONING_EFFORT`，一次改不出来，兜底把第一稿原样放出去——看着就像"退了一次稿又被放出来"。现在 `rewriteProvider` / `rewriteModel` / `rewriteReasoningEffort` 都进配置，默认 `deepseek-official` + `deepseek-flash` + `low`，设置页能切到 `deepseek-account` 或 `deepseek-v4-pro`。

@@ -100,8 +100,15 @@ window.__ModuleLoader__.load({
       workspace_load_failed: '读不到：{msg}',
       workspace_save_failed: '存不进：{msg}',
 
-      config_title: '改稿思考强度',
-      config_intro: '插件自己发的那次改稿请求想多深。默认 low，短句改稿够用；调高会慢一点、细一点。',
+      config_title: '改稿走的路线',
+      config_intro: '插件自己发的那次改稿请求走哪条线、哪个模型、想多深。默认 DeepSeek 官方 api key + Flash + 低，不跟主会话的路由走；主会话挂在转售路由上时，改稿也不会跟着哑。',
+      route_label: '路线',
+      route_official: 'DeepSeek API Key',
+      route_account: 'DeepSeek 账号',
+      model_label: '模型',
+      model_flash: 'V4.1 Flash（便宜快）',
+      model_pro: 'V4 Pro（贵，更能啃）',
+      effort_label: '思考强度',
       effort_off: '关掉思考',
       effort_low: '低（默认）',
       effort_high: '高',
@@ -177,8 +184,15 @@ window.__ModuleLoader__.load({
       workspace_load_failed: 'Cannot load: {msg}',
       workspace_save_failed: 'Cannot save: {msg}',
 
-      config_title: 'Rewrite reasoning effort',
-      config_intro: 'How hard the plugin thinks when it rewrites a held draft. Default low; higher is slower and more thorough.',
+      config_title: 'Rewrite route',
+      config_intro: 'Which route, model, and thinking level the plugin uses for its own rewrite request. Defaults to the DeepSeek API key + Flash + low, independent of the main session route, so a reseller route without reasoning support cannot silence the rewrite.',
+      route_label: 'Route',
+      route_official: 'DeepSeek API key',
+      route_account: 'DeepSeek account',
+      model_label: 'Model',
+      model_flash: 'V4.1 Flash (cheap, fast)',
+      model_pro: 'V4 Pro (costlier, stronger)',
+      effort_label: 'Thinking',
       effort_off: 'Off',
       effort_low: 'Low (default)',
       effort_high: 'High',
@@ -218,6 +232,7 @@ window.__ModuleLoader__.load({
       },
       row: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between' },
       counters: { display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' },
+      wraplines: { display: 'flex', flexDirection: 'column', gap: 10, width: '100%' },
       chip: {
         display: 'inline-flex',
         alignItems: 'center',
@@ -761,7 +776,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** 设置页那张卡：改稿请求的思考强度。 */
+    /** 设置页那张卡：改稿请求走哪条线、哪个模型、想多深。 */
     function createConfigCard(t) {
       return function ConfigCard() {
         var state = React.useState({ loading: true, config: null, error: '', notice: '', busy: false })
@@ -771,7 +786,7 @@ window.__ModuleLoader__.load({
         function adopt(body) {
           setView({
             loading: false,
-            config: body.config && typeof body.config === 'object' ? body.config : { rewriteReasoningEffort: 'low' },
+            config: body.config && typeof body.config === 'object' ? body.config : null,
             error: '',
             notice: '',
             busy: false,
@@ -799,26 +814,29 @@ window.__ModuleLoader__.load({
           load()
         }, [])
 
-        function save(next) {
+        function save(patch) {
           setView(function (prev) {
             return Object.assign({}, prev, { busy: true, error: '', notice: '' })
           })
           fetch(API_CONFIG, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ rewriteReasoningEffort: next }),
+            body: JSON.stringify(patch),
           })
             .then(function (res) {
               return res.json()
             })
             .then(function (body) {
               if (!body || body.ok !== true) throw new Error((body && body.error) || 'bad response')
-              setView({
-                loading: false,
-                config: body.config && typeof body.config === 'object' ? body.config : { rewriteReasoningEffort: next },
-                error: '',
-                notice: t('config_saved'),
-                busy: false,
+              setView(function (prev) {
+                var merged = Object.assign({}, prev.config, patch)
+                return {
+                  loading: false,
+                  config: body.config && typeof body.config === 'object' ? body.config : merged,
+                  error: '',
+                  notice: t('config_saved'),
+                  busy: false,
+                }
               })
             })
             .catch(function (err) {
@@ -831,23 +849,28 @@ window.__ModuleLoader__.load({
             })
         }
 
-        var effort = view.config && typeof view.config.rewriteReasoningEffort === 'string'
-          ? view.config.rewriteReasoningEffort
-          : 'low'
+        var cfg = view.config || {}
+        var route = typeof cfg.rewriteProvider === 'string' ? cfg.rewriteProvider : 'deepseek-official'
+        var model = typeof cfg.rewriteModel === 'string' ? cfg.rewriteModel : 'deepseek-flash'
+        var effort = typeof cfg.rewriteReasoningEffort === 'string' ? cfg.rewriteReasoningEffort : 'low'
 
-        function choice(next, label) {
+        function choice(key, active, label, onClick) {
           return h(
             'button',
             {
-              key: next,
-              style: next === effort ? S.btnPrimary : S.btn,
+              key: key,
+              style: active ? S.btnPrimary : S.btn,
               disabled: view.busy || view.loading,
               onClick: function () {
-                if (next !== effort) save(next)
+                if (!active) onClick()
               },
             },
             label,
           )
+        }
+
+        function line(label, buttons) {
+          return h('div', { style: S.counters }, h('span', { style: S.meta }, label), buttons)
         }
 
         return h(
@@ -862,11 +885,46 @@ window.__ModuleLoader__.load({
                 { style: S.row },
                 h(
                   'div',
-                  { style: S.counters },
-                  choice('off', t('effort_off')),
-                  choice('low', t('effort_low')),
-                  choice('high', t('effort_high')),
-                  choice('max', t('effort_max')),
+                  { style: S.wraplines },
+                  line(
+                    t('route_label'),
+                    [
+                      choice('route-official', route === 'deepseek-official', t('route_official'), function () {
+                        save({ rewriteProvider: 'deepseek-official' })
+                      }),
+                      choice('route-account', route === 'deepseek-account', t('route_account'), function () {
+                        save({ rewriteProvider: 'deepseek-account' })
+                      }),
+                    ],
+                  ),
+                  line(
+                    t('model_label'),
+                    [
+                      choice('model-flash', model === 'deepseek-flash', t('model_flash'), function () {
+                        save({ rewriteModel: 'deepseek-flash' })
+                      }),
+                      choice('model-pro', model === 'deepseek-v4-pro', t('model_pro'), function () {
+                        save({ rewriteModel: 'deepseek-v4-pro' })
+                      }),
+                    ],
+                  ),
+                  line(
+                    t('effort_label'),
+                    [
+                      choice('effort-off', effort === 'off', t('effort_off'), function () {
+                        save({ rewriteReasoningEffort: 'off' })
+                      }),
+                      choice('effort-low', effort === 'low', t('effort_low'), function () {
+                        save({ rewriteReasoningEffort: 'low' })
+                      }),
+                      choice('effort-high', effort === 'high', t('effort_high'), function () {
+                        save({ rewriteReasoningEffort: 'high' })
+                      }),
+                      choice('effort-max', effort === 'max', t('effort_max'), function () {
+                        save({ rewriteReasoningEffort: 'max' })
+                      }),
+                    ],
+                  ),
                 ),
                 view.error !== ''
                   ? h('p', { style: S.err }, view.error)
