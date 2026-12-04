@@ -1,7 +1,7 @@
 {
   "name": "dsh-sansan-humanize",
-  "version": "0.6.10",
-  "description": "0.6.10 思考总纲第四节撤掉「查了三次还是没有收获，就把它当一条全新的消息」（12-03 主人定）：只留「开始之前先查记忆」，不再按次数提醒重复搜。三三的出口检查，三件活合成一件：每轮开口前往系统提示里插一段思考总纲（原 dsh-sansan-thoughtflow），回复生成时在 llm/stream 外面按住第一稿做退稿检查、只放出改好的那版，会话头常驻显示上一轮被退稿几次。设置页能改总纲和改稿提示词，存完下一轮就生效。每一次调用照样记进 capture/llm-capture.jsonl。",
+  "version": "0.7.0",
+  "description": "0.7.0 退稿改成旁路改稿（2026-12-04 主人定）：第一稿判脏以后不再伪造 sansan_revise 工具调用，而是插件自己发一次独立的改稿请求（不带工具、不进 agent loop），拿回正文直接当这一轮的话放出去，最多改三遍。历史里从头到尾只有改好的那一版，假调用一次都不会落下。旧方案留在开关后面，设置页能切回去。退稿统计改成按 sessionId 分开存，几个会话同时开着不再互相盖。三三的出口检查，三件活合成一件：每轮开口前往系统提示里插一段思考总纲（原 dsh-sansan-thoughtflow），回复生成时在 llm/stream 外面按住第一稿做退稿检查、只放出改好的那版，会话头常驻显示上一轮被退稿几次。设置页能改总纲和改稿提示词，存完下一轮就生效。每一次调用照样记进 capture/llm-capture.jsonl。",
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
@@ -15,6 +15,9 @@
     "cordis.patch.yml",
     "README.md"
   ],
+  "scripts": {
+    "test": "node test/md-exempt.test.mjs && node test/bypass-shapes.test.mjs && node test/bypass-loop.test.mjs"
+  },
   "license": "MIT",
   "dsh": {
     "bundle": {

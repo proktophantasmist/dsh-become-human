@@ -32,6 +32,7 @@ window.__ModuleLoader__.load({
     var API_THOUGHTFLOW = '/api/dsh-sansan-humanize/thoughtflow'
     var API_STATS = '/api/dsh-sansan-humanize/stats'
     var API_WORKSPACES = '/api/dsh-sansan-humanize/workspaces'
+    var API_CONFIG = '/api/dsh-sansan-humanize/config'
 
     var zh = {
       nav: '出口检查',
@@ -98,6 +99,14 @@ window.__ModuleLoader__.load({
       workspace_saved: '存好了，下一轮就按这份名单走。',
       workspace_load_failed: '读不到：{msg}',
       workspace_save_failed: '存不进：{msg}',
+
+      config_title: '旁路改稿',
+      config_intro: '开着的时候，第一稿被拦下来，插件自己发一次改稿请求，拿回改好的正文直接放出去。模型那边从头到尾只看得见改后的那一版，退稿的假工具调用一次都不会落进历史。关掉就走老路：伪造一条退稿工具调用，交给模型在正路上重写。',
+      config_on: '开着（推荐）',
+      config_off: '关掉，走旧方案',
+      config_load_failed: '读不到：{msg}',
+      config_save_failed: '存不进：{msg}',
+      config_saved: '存好了，下一轮就按这个走。',
     }
 
     var en = {
@@ -165,6 +174,14 @@ window.__ModuleLoader__.load({
       workspace_saved: 'Saved. Effective from the next turn.',
       workspace_load_failed: 'Cannot load: {msg}',
       workspace_save_failed: 'Cannot save: {msg}',
+
+      config_title: 'Bypass rewrite',
+      config_intro: 'When on, a held draft is sent to a separate rewrite request and the result is released directly. The model only ever sees the rewritten version; the fake revise tool call never lands in history. Turn it off to use the old path, which hands a fake tool call back to the model.',
+      config_on: 'On (recommended)',
+      config_off: 'Off, use the old path',
+      config_load_failed: 'Cannot load: {msg}',
+      config_save_failed: 'Cannot save: {msg}',
+      config_saved: 'Saved. Effective from the next turn.',
     }
 
     var S = {
@@ -540,7 +557,9 @@ window.__ModuleLoader__.load({
 
     /** 会话头右侧那个常驻徽标。 */
     function createHeaderBadge(t) {
-      return function HeaderBadge() {
+      return function HeaderBadge(props) {
+      var sessionId = props && typeof props.sessionId === 'string' ? props.sessionId : ''
+      var statsUrl = sessionId === '' ? API_STATS : API_STATS + '?sessionId=' + encodeURIComponent(sessionId)
       var state = React.useState(null)
       var stat = state[0]
       var setStat = state[1]
@@ -548,7 +567,7 @@ window.__ModuleLoader__.load({
       React.useEffect(function () {
         var alive = true
         function tick() {
-          readJson(API_STATS)
+          readJson(statsUrl)
             .then(function (body) {
               if (alive && body && body.ok === true) setStat(body)
             })
@@ -562,7 +581,7 @@ window.__ModuleLoader__.load({
           alive = false
           clearInterval(timer)
         }
-      }, [])
+      }, [statsUrl])
 
       if (!stat || !stat.at) {
         return h('span', { style: S.badgeIdle, title: t('badge_nav') }, t('badge_idle'))
@@ -738,6 +757,115 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /** 设置页那个开关：旁路改稿开还是关。 */
+    function createConfigCard(t) {
+      return function ConfigCard() {
+        var state = React.useState({ loading: true, config: null, error: '', notice: '', busy: false })
+        var view = state[0]
+        var setView = state[1]
+
+        function adopt(body) {
+          setView({
+            loading: false,
+            config: body.config && typeof body.config === 'object' ? body.config : { bypassRewrite: true },
+            error: '',
+            notice: '',
+            busy: false,
+          })
+        }
+
+        function load() {
+          readJson(API_CONFIG)
+            .then(function (body) {
+              if (!body || body.ok !== true) throw new Error((body && body.error) || 'bad response')
+              adopt(body)
+            })
+            .catch(function (err) {
+              setView({
+                loading: false,
+                config: null,
+                error: fill(t('config_load_failed'), 'msg', (err && err.message) || String(err)),
+                notice: '',
+                busy: false,
+              })
+            })
+        }
+
+        React.useEffect(function () {
+          load()
+        }, [])
+
+        function toggle(next) {
+          setView(function (prev) {
+            return Object.assign({}, prev, { busy: true, error: '', notice: '' })
+          })
+          fetch(API_CONFIG, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ bypassRewrite: next }),
+          })
+            .then(function (res) {
+              return res.json()
+            })
+            .then(function (body) {
+              if (!body || body.ok !== true) throw new Error((body && body.error) || 'bad response')
+              setView({
+                loading: false,
+                config: body.config && typeof body.config === 'object' ? body.config : { bypassRewrite: next },
+                error: '',
+                notice: t('config_saved'),
+                busy: false,
+              })
+            })
+            .catch(function (err) {
+              setView(function (prev) {
+                return Object.assign({}, prev, {
+                  busy: false,
+                  error: fill(t('config_save_failed'), 'msg', (err && err.message) || String(err)),
+                })
+              })
+            })
+        }
+
+        var on = view.config ? view.config.bypassRewrite !== false : true
+
+        function choice(next, label) {
+          var active = next === on
+          return h(
+            'button',
+            {
+              key: next ? 'on' : 'off',
+              style: active ? S.btnPrimary : S.btn,
+              disabled: view.busy || view.loading,
+              onClick: function () {
+                if (next !== on) toggle(next)
+              },
+            },
+            label,
+          )
+        }
+
+        return h(
+          'div',
+          { style: S.card },
+          h('h2', { style: S.title }, t('config_title')),
+          h('p', { style: S.sub }, t('config_intro')),
+          view.loading
+            ? h('p', { style: S.meta }, t('loading'))
+            : h(
+                'div',
+                { style: S.row },
+                h('div', { style: S.counters }, choice(true, t('config_on')), choice(false, t('config_off'))),
+                view.error !== ''
+                  ? h('p', { style: S.err }, view.error)
+                  : view.notice !== ''
+                    ? h('p', { style: S.ok }, view.notice)
+                    : h('span', {}),
+              ),
+        )
+      }
+    }
+
     function apply(ctx) {
       ctx.effect(() => ctx.locale.register(NS, { zh: zh, en: en }), 'dsh-sansan-humanize: dictionaries')
       var t = ctx.locale.bind(NS)
@@ -764,6 +892,7 @@ window.__ModuleLoader__.load({
       var StatsCard = createStatsCard(t)
       var HeaderBadge = createHeaderBadge(t)
       var WorkspaceCard = createWorkspaceCard(t)
+      var ConfigCard = createConfigCard(t)
 
       function Page() {
         return h(
@@ -777,6 +906,7 @@ window.__ModuleLoader__.load({
           ),
           h(ThoughtflowEditor, {}),
           h(PromptEditor, {}),
+          h(ConfigCard, {}),
           h(WorkspaceCard, {}),
           h(StatsCard, {}),
         )
@@ -790,7 +920,14 @@ window.__ModuleLoader__.load({
       )
       ctx.slots.inject('conversation.session.header.utilities', () =>
         ctx.slots.register(
-          { name: 'conversation.session.header.utilities', id: 'dsh-sansan-humanize-stats', order: 90, label: () => t('badge_nav'), locale: NS },
+          {
+            name: 'conversation.session.header.utilities',
+            id: 'dsh-sansan-humanize-stats',
+            order: 90,
+            label: () => t('badge_nav'),
+            locale: NS,
+            inject: (sessionId) => ({ sessionId }),
+          },
           HeaderBadge,
         ),
       )
