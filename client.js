@@ -100,10 +100,12 @@ window.__ModuleLoader__.load({
       workspace_load_failed: '读不到：{msg}',
       workspace_save_failed: '存不进：{msg}',
 
-      config_title: '旁路改稿',
-      config_intro: '开着的时候，第一稿被拦下来，插件自己发一次改稿请求，拿回改好的正文直接放出去。模型那边从头到尾只看得见改后的那一版，退稿的假工具调用一次都不会落进历史。关掉就走老路：伪造一条退稿工具调用，交给模型在正路上重写。',
-      config_on: '开着（推荐）',
-      config_off: '关掉，走旧方案',
+      config_title: '改稿思考强度',
+      config_intro: '插件自己发的那次改稿请求想多深。默认 low，短句改稿够用；调高会慢一点、细一点。',
+      effort_off: '关掉思考',
+      effort_low: '低（默认）',
+      effort_high: '高',
+      effort_max: '最高',
       config_load_failed: '读不到：{msg}',
       config_save_failed: '存不进：{msg}',
       config_saved: '存好了，下一轮就按这个走。',
@@ -175,10 +177,12 @@ window.__ModuleLoader__.load({
       workspace_load_failed: 'Cannot load: {msg}',
       workspace_save_failed: 'Cannot save: {msg}',
 
-      config_title: 'Bypass rewrite',
-      config_intro: 'When on, a held draft is sent to a separate rewrite request and the result is released directly. The model only ever sees the rewritten version; the fake revise tool call never lands in history. Turn it off to use the old path, which hands a fake tool call back to the model.',
-      config_on: 'On (recommended)',
-      config_off: 'Off, use the old path',
+      config_title: 'Rewrite reasoning effort',
+      config_intro: 'How hard the plugin thinks when it rewrites a held draft. Default low; higher is slower and more thorough.',
+      effort_off: 'Off',
+      effort_low: 'Low (default)',
+      effort_high: 'High',
+      effort_max: 'Max',
       config_load_failed: 'Cannot load: {msg}',
       config_save_failed: 'Cannot save: {msg}',
       config_saved: 'Saved. Effective from the next turn.',
@@ -757,7 +761,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** 设置页那个开关：旁路改稿开还是关。 */
+    /** 设置页那张卡：改稿请求的思考强度。 */
     function createConfigCard(t) {
       return function ConfigCard() {
         var state = React.useState({ loading: true, config: null, error: '', notice: '', busy: false })
@@ -767,7 +771,7 @@ window.__ModuleLoader__.load({
         function adopt(body) {
           setView({
             loading: false,
-            config: body.config && typeof body.config === 'object' ? body.config : { bypassRewrite: true },
+            config: body.config && typeof body.config === 'object' ? body.config : { rewriteReasoningEffort: 'low' },
             error: '',
             notice: '',
             busy: false,
@@ -795,14 +799,14 @@ window.__ModuleLoader__.load({
           load()
         }, [])
 
-        function toggle(next) {
+        function save(next) {
           setView(function (prev) {
             return Object.assign({}, prev, { busy: true, error: '', notice: '' })
           })
           fetch(API_CONFIG, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ bypassRewrite: next }),
+            body: JSON.stringify({ rewriteReasoningEffort: next }),
           })
             .then(function (res) {
               return res.json()
@@ -811,7 +815,7 @@ window.__ModuleLoader__.load({
               if (!body || body.ok !== true) throw new Error((body && body.error) || 'bad response')
               setView({
                 loading: false,
-                config: body.config && typeof body.config === 'object' ? body.config : { bypassRewrite: next },
+                config: body.config && typeof body.config === 'object' ? body.config : { rewriteReasoningEffort: next },
                 error: '',
                 notice: t('config_saved'),
                 busy: false,
@@ -827,18 +831,19 @@ window.__ModuleLoader__.load({
             })
         }
 
-        var on = view.config ? view.config.bypassRewrite !== false : true
+        var effort = view.config && typeof view.config.rewriteReasoningEffort === 'string'
+          ? view.config.rewriteReasoningEffort
+          : 'low'
 
         function choice(next, label) {
-          var active = next === on
           return h(
             'button',
             {
-              key: next ? 'on' : 'off',
-              style: active ? S.btnPrimary : S.btn,
+              key: next,
+              style: next === effort ? S.btnPrimary : S.btn,
               disabled: view.busy || view.loading,
               onClick: function () {
-                if (next !== on) toggle(next)
+                if (next !== effort) save(next)
               },
             },
             label,
@@ -855,7 +860,14 @@ window.__ModuleLoader__.load({
             : h(
                 'div',
                 { style: S.row },
-                h('div', { style: S.counters }, choice(true, t('config_on')), choice(false, t('config_off'))),
+                h(
+                  'div',
+                  { style: S.counters },
+                  choice('off', t('effort_off')),
+                  choice('low', t('effort_low')),
+                  choice('high', t('effort_high')),
+                  choice('max', t('effort_max')),
+                ),
                 view.error !== ''
                   ? h('p', { style: S.err }, view.error)
                   : view.notice !== ''
