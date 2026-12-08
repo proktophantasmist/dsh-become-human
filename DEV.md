@@ -186,3 +186,10 @@
 ```
 
 生成只重写锚点之间，说明区一个字节都不碰。
+
+## 八、规则系统当前进度
+
+- **已做**：`lib/rule-model.js`（21 条默认规则 + `validateRule(s)`）、`lib/rule-engine.js`（`splitSentences` / `compileRules` / `evaluateRuleTable`）、配置里存 `rules`、`/rules` 与 `/rules/try` 两个接口、`client.js` 的「规则」标签页（只读积木链 + 试跑条）。
+- **对拍**：新引擎与旧引擎在 `.temp/parity.mjs` 的 29 例文本上命中 id 完全一致，`particle-short` / `punct-short` 两条整段级规则不参与比对。
+- **没做**：判定还挂在旧引擎上（`evaluate()` 没切）；规则页不能编辑、不能新增删除、没有页脚保存与恢复默认；`rate.minCount/maxCount` 建了模型但界面上还没出；提示词分块生成没做；`banned[...]` 占位符在界面上没露出来。
+- **下一步**：编辑菜单（关闭 / 暂存）→ 保存与恢复默认 → 正则脚注 → 最后才把判定切到新引擎。

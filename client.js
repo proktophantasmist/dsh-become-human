@@ -33,6 +33,8 @@ window.__ModuleLoader__.load({
     var API_STATS = '/api/dsh-sansan-humanize/stats'
     var API_WORKSPACES = '/api/dsh-sansan-humanize/workspaces'
     var API_CONFIG = '/api/dsh-sansan-humanize/config'
+    var API_RULES = '/api/dsh-sansan-humanize/rules'
+    var API_RULES_TRY = '/api/dsh-sansan-humanize/rules/try'
 
     var zh = {
       nav: '出口检查',
@@ -116,6 +118,38 @@ window.__ModuleLoader__.load({
       config_load_failed: '读不到：{msg}',
       config_save_failed: '存不进：{msg}',
       config_saved: '存好了，下一轮就按这个走。',
+
+      tab_settings: '设置',
+      tab_rules: '规则',
+      rules_title: '出口检查规则',
+      rules_intro: '三三开口前，这些话和句式会被拦下来。每张卡是一条规则，横着读就是它怎么拼出来的：关键词、词表、任意几个字，按顺序连起来。上面那格可以拿话试跑，看哪条会命中，不放心就先在这儿试。',
+      rules_loading: '正在读规则…',
+      rules_failed: '读不到规则：{msg}',
+      rules_count: '一共 {n} 条规则',
+      rules_check_ok: '结构校验通过',
+      rules_check_bad: '有 {n} 处校验不过',
+      rules_readonly: '现在只能看。改规则那半还没接上，先把规则全摊开给你过一遍。',
+      rules_probe_title: '试跑',
+      rules_probe_hint: '粘一段话进去，看命中哪几条。代码块、行内代码、表格会先摘掉再判，跟真放出去的时候一样。',
+      rules_probe_btn: '跑一下',
+      rules_probe_running: '正在跑…',
+      rules_probe_empty: '给一段话才跑得动。',
+      rules_probe_result: '{s} 句，命中 {h} 条',
+      rules_probe_clean: '{s} 句，一条都没命中。',
+      rules_sev_red: '红档',
+      rules_sev_yellow: '黄档',
+      rules_dir_include: '包含',
+      rules_dir_exclude: '不包含',
+      rules_pos_head: '句首',
+      rules_pos_tail: '句尾',
+      rules_pos_boundary: '边界',
+      rules_native: '原生正则',
+      rules_wild_any: '任意字',
+      rules_wild_range: '{a}~{b} 字',
+      rules_wild_fixed: '整 {a} 字',
+      rules_rate_percent: '命中 {a}%~{b}% 的句子',
+      rules_rate_count: '命中 {a}~{b} 句',
+      rules_more: '等 {n} 个',
     }
 
     var en = {
@@ -200,6 +234,38 @@ window.__ModuleLoader__.load({
       config_load_failed: 'Cannot load: {msg}',
       config_save_failed: 'Cannot save: {msg}',
       config_saved: 'Saved. Effective from the next turn.',
+
+      tab_settings: 'Settings',
+      tab_rules: 'Rules',
+      rules_title: 'Outbound check rules',
+      rules_intro: 'Before Sansan speaks, these phrases and patterns get caught. Each card is one rule, read left to right the way it is assembled: keyword, word list, any-N-characters, chained in order. Use the box below to try a paragraph and see which rules fire.',
+      rules_loading: 'Loading rules…',
+      rules_failed: 'Cannot load rules: {msg}',
+      rules_count: '{n} rules in total',
+      rules_check_ok: 'Structure check passed',
+      rules_check_bad: '{n} problems found',
+      rules_readonly: 'Read-only for now. Editing comes next; this pass just lays every rule out for review.',
+      rules_probe_title: 'Try it',
+      rules_probe_hint: 'Paste a paragraph and see which rules fire. Code blocks, inline code and tables are stripped first, same as the real check.',
+      rules_probe_btn: 'Run',
+      rules_probe_running: 'Running…',
+      rules_probe_empty: 'Need some text first.',
+      rules_probe_result: '{s} sentences, {h} rules fired',
+      rules_probe_clean: '{s} sentences, nothing fired.',
+      rules_sev_red: 'red',
+      rules_sev_yellow: 'yellow',
+      rules_dir_include: 'has',
+      rules_dir_exclude: 'lacks',
+      rules_pos_head: 'start',
+      rules_pos_tail: 'end',
+      rules_pos_boundary: 'boundary',
+      rules_native: 'native regex',
+      rules_wild_any: 'any chars',
+      rules_wild_range: '{a}~{b} chars',
+      rules_wild_fixed: 'exactly {a} chars',
+      rules_rate_percent: 'fires on {a}%~{b}% of sentences',
+      rules_rate_count: 'fires {a}~{b} times',
+      rules_more: '+{n} more',
     }
 
     var S = {
@@ -317,6 +383,124 @@ window.__ModuleLoader__.load({
         fontWeight: 600,
         whiteSpace: 'nowrap',
         userSelect: 'none',
+      },
+
+      tabs: {
+        display: 'flex',
+        gap: 6,
+        borderBottom: '1px solid var(--dsw-alias-border-l3)',
+        marginBottom: 16,
+      },
+      tab: {
+        padding: '8px 16px',
+        border: 'none',
+        borderBottom: '2px solid transparent',
+        background: 'transparent',
+        color: 'var(--dsw-alias-label-tertiary)',
+        fontSize: 13.5,
+        cursor: 'pointer',
+      },
+      tabActive: {
+        padding: '8px 16px',
+        border: 'none',
+        borderBottom: '2px solid var(--dsw-alias-state-business-primary)',
+        background: 'transparent',
+        color: 'var(--dsw-alias-label-primary)',
+        fontSize: 13.5,
+        fontWeight: 600,
+        cursor: 'pointer',
+      },
+      ruleCard: {
+        padding: '12px 14px',
+        borderRadius: 'var(--dsw-radius-md)',
+        border: '1px solid var(--dsw-alias-border-l3)',
+        background: 'var(--dsw-alias-bg-layer-3)',
+        marginBottom: 10,
+      },
+      ruleHead: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+        marginBottom: 8,
+        flexWrap: 'wrap',
+      },
+      ruleName: { fontSize: 13.5, fontWeight: 600, color: 'var(--dsw-alias-label-primary)' },
+      ruleId: {
+        fontSize: 11.5,
+        color: 'var(--dsw-alias-label-tertiary)',
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+      },
+      ruleRate: { fontSize: 11.5, color: 'var(--dsw-alias-label-tertiary)' },
+      ruleHint: { margin: '8px 0 0', fontSize: 12, color: 'var(--dsw-alias-label-tertiary)', lineHeight: 1.5 },
+      sevRed: {
+        padding: '1px 7px',
+        borderRadius: 999,
+        fontSize: 11,
+        background: 'var(--dsw-alias-state-error-primary)',
+        color: '#fff',
+      },
+      sevYellow: {
+        padding: '1px 7px',
+        borderRadius: 999,
+        fontSize: 11,
+        background: 'rgba(224, 146, 43, 0.16)',
+        color: '#b36b00',
+        fontWeight: 600,
+      },
+      chain: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, lineHeight: 1.9 },
+      chip: {
+        padding: '2px 8px',
+        borderRadius: 'var(--dsw-radius-sm)',
+        border: '1px solid var(--dsw-alias-border-l3)',
+        background: 'var(--dsw-alias-bg-layer-2)',
+        fontSize: 12,
+        color: 'var(--dsw-alias-label-primary)',
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+      },
+      chipPos: {
+        padding: '2px 6px',
+        borderRadius: 'var(--dsw-radius-sm)',
+        background: 'transparent',
+        fontSize: 11,
+        color: 'var(--dsw-alias-label-tertiary)',
+      },
+      chipGap: {
+        padding: '2px 6px',
+        borderRadius: 'var(--dsw-radius-sm)',
+        border: '1px dashed var(--dsw-alias-border-l3)',
+        background: 'transparent',
+        fontSize: 11,
+        color: 'var(--dsw-alias-label-tertiary)',
+      },
+      arrow: { fontSize: 12, color: 'var(--dsw-alias-label-tertiary)', userSelect: 'none' },
+      probeBox: {
+        padding: '12px 14px',
+        borderRadius: 'var(--dsw-radius-md)',
+        border: '1px solid var(--dsw-alias-border-l3)',
+        background: 'var(--dsw-alias-bg-layer-2)',
+        marginBottom: 14,
+      },
+      probeInput: {
+        width: '100%',
+        minHeight: 70,
+        boxSizing: 'border-box',
+        padding: '8px 10px',
+        borderRadius: 'var(--dsw-radius-md)',
+        border: '1px solid var(--dsw-alias-border-l3)',
+        background: 'var(--dsw-alias-bg-layer-3)',
+        color: 'var(--dsw-alias-label-primary)',
+        fontSize: 13,
+        resize: 'vertical',
+        fontFamily: 'inherit',
+      },
+      probeRow: { display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, flexWrap: 'wrap' },
+      hitRow: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+        padding: '4px 0',
+        fontSize: 12.5,
+        color: 'var(--dsw-alias-label-secondary)',
       },
     }
 
@@ -936,6 +1120,245 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /** 规则页：把规则全摊开，每条拼成一条积木链；上面可以拿话试跑。 */
+    function createRulesPanel(t) {
+      function posLabel(position) {
+        if (position === 'sentenceHead') return t('rules_pos_head')
+        if (position === 'sentenceTail') return t('rules_pos_tail')
+        if (position === 'boundary') return t('rules_pos_boundary')
+        return ''
+      }
+
+      /** 一条规则里的元素说成人话：关键词、词表、任意几个字。 */
+      function itemText(item) {
+        if (!item) return '?'
+        if (item.kind === 'keyword') return '「' + item.text + '」'
+        if (item.kind === 'wordlist') {
+          var head = item.words.slice(0, 3).join(' / ')
+          var more = item.words.length > 3 ? ' ' + fill(t('rules_more'), 'n', item.words.length) : ''
+          return (item.label || '词表') + '：' + head + more
+        }
+        if (item.kind === 'wildcard') {
+          if (item.max === 0) return '∅'
+          if (item.max === null) return t('rules_wild_any')
+          if (item.min === item.max) return fill(t('rules_wild_fixed'), 'a', item.min)
+          return fill(fill(t('rules_wild_range'), 'a', item.min), 'b', item.max)
+        }
+        return '?'
+      }
+
+      /** 把规则表达式摊成一串积木：chip 是块，gap 是口径，arrow 是连接符。 */
+      function exprTokens(expr) {
+        if (!expr) return []
+        if (expr.type === 'term') {
+          var setting = expr.setting || {}
+          var tokens = []
+          if (setting.direction === 'exclude') tokens.push({ kind: 'gap', text: t('rules_dir_exclude') })
+          if (setting.position && setting.position !== 'sentence') {
+            tokens.push({ kind: 'gap', text: posLabel(setting.position) })
+          }
+          var items = setting.items || []
+          for (var i = 0; i < items.length; i += 1) {
+            if (i > 0) tokens.push({ kind: 'arrow', text: '→' })
+            tokens.push({ kind: 'chip', text: itemText(items[i]) })
+          }
+          return tokens
+        }
+        var children = expr.children || []
+        var join = expr.type === 'or' ? '∨' : '∧'
+        var out = []
+        for (var j = 0; j < children.length; j += 1) {
+          if (j > 0) out.push({ kind: 'arrow', text: join })
+          out = out.concat(exprTokens(children[j]))
+        }
+        return out
+      }
+
+      function rateText(rate) {
+        if (!rate) return ''
+        var pct = function (value) {
+          return Math.round(value * 100) + '%'
+        }
+        if (rate.minFraction != null || rate.maxFraction != null) {
+          var low = rate.minFraction == null ? 0 : rate.minFraction
+          var high = rate.maxFraction == null ? 1 : rate.maxFraction
+          return fill(fill(t('rules_rate_percent'), 'a', pct(low)), 'b', pct(high))
+        }
+        if (rate.minCount != null || rate.maxCount != null) {
+          var from = rate.minCount == null ? 0 : rate.minCount
+          var to = rate.maxCount == null ? '∞' : rate.maxCount
+          return fill(fill(t('rules_rate_count'), 'a', from), 'b', to)
+        }
+        return ''
+      }
+
+      return function RulesPanel() {
+        var statusState = React.useState('loading')
+        var status = statusState[0]
+        var setStatus = statusState[1]
+
+        var rulesState = React.useState([])
+        var rules = rulesState[0]
+        var setRules = rulesState[1]
+
+        var checkState = React.useState(null)
+        var check = checkState[0]
+        var setCheck = checkState[1]
+
+        var errorState = React.useState('')
+        var error = errorState[0]
+        var setError = errorState[1]
+
+        var probeState = React.useState('')
+        var probe = probeState[0]
+        var setProbe = probeState[1]
+
+        var triedState = React.useState({ busy: false, summary: '', hits: [], error: '' })
+        var tried = triedState[0]
+        var setTried = triedState[1]
+
+        function load() {
+          setStatus('loading')
+          readJson(API_RULES)
+            .then(function (body) {
+              setRules(body.rules || [])
+              setCheck(body.check || null)
+              setStatus('ready')
+            })
+            .catch(function (err) {
+              setError(String(err && err.message ? err.message : err))
+              setStatus('failed')
+            })
+        }
+
+        React.useEffect(function () {
+          load()
+        }, [])
+
+        function run() {
+          if (probe.trim() === '') {
+            setTried({ busy: false, summary: '', hits: [], error: t('rules_probe_empty') })
+            return
+          }
+          setTried({ busy: true, summary: '', hits: [], error: '' })
+          fetch(API_RULES_TRY, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ text: probe }),
+          })
+            .then(function (res) {
+              return res.json()
+            })
+            .then(function (body) {
+              if (!body.ok) throw new Error(body.error || 'failed')
+              var hits = body.hits || []
+              var summary =
+                hits.length === 0
+                  ? fill(t('rules_probe_clean'), 's', body.sentences)
+                  : fill(fill(t('rules_probe_result'), 's', body.sentences), 'h', hits.length)
+              setTried({ busy: false, summary: summary, hits: hits, error: '' })
+            })
+            .catch(function (err) {
+              setTried({ busy: false, summary: '', hits: [], error: String(err && err.message ? err.message : err) })
+            })
+        }
+
+        var probeBox = h(
+          'div',
+          { style: S.probeBox },
+          h('p', { style: S.ruleHint }, t('rules_probe_hint')),
+          h('textarea', {
+            style: S.probeInput,
+            value: probe,
+            onChange: function (event) {
+              setProbe(event.target.value)
+            },
+          }),
+          h(
+            'div',
+            { style: S.probeRow },
+            h(
+              'button',
+              { style: S.btnPrimary, onClick: run, disabled: tried.busy },
+              tried.busy ? t('rules_probe_running') : t('rules_probe_btn'),
+            ),
+            tried.summary ? h('span', { style: S.ok }, tried.summary) : null,
+            tried.error ? h('span', { style: S.err }, tried.error) : null,
+          ),
+          tried.hits.length > 0
+            ? h(
+                'div',
+                {},
+                tried.hits.map(function (hit) {
+                  return h(
+                    'div',
+                    { key: hit.id, style: S.hitRow },
+                    h(
+                      'span',
+                      { style: hit.severity === 'red' ? S.sevRed : S.sevYellow },
+                      hit.severity === 'red' ? t('rules_sev_red') : t('rules_sev_yellow'),
+                    ),
+                    h('span', {}, hit.name || hit.id),
+                    h('code', { style: S.ruleId }, hit.id),
+                    h('span', { style: S.ruleRate }, '×' + hit.count),
+                  )
+                }),
+              )
+            : null,
+        )
+
+        var list = rules.map(function (rule) {
+          var parts = []
+          exprTokens(rule.expr).forEach(function (token, index) {
+            var key = rule.id + '-' + index
+            if (token.kind === 'chip') parts.push(h('span', { key: key, style: S.chip }, token.text))
+            else if (token.kind === 'gap') parts.push(h('span', { key: key, style: S.chipGap }, token.text))
+            else parts.push(h('span', { key: key, style: S.arrow }, token.text))
+          })
+          return h(
+            'div',
+            { key: rule.id, style: S.ruleCard },
+            h(
+              'div',
+              { style: S.ruleHead },
+              h('span', { style: rule.severity === 'red' ? S.sevRed : S.sevYellow },
+                rule.severity === 'red' ? t('rules_sev_red') : t('rules_sev_yellow')),
+              h('span', { style: S.ruleName }, rule.label || rule.name || rule.id),
+              h('code', { style: S.ruleId }, rule.id),
+              rule.rate ? h('span', { style: S.ruleRate }, rateText(rule.rate)) : null,
+              rule.native ? h('span', { style: S.ruleRate }, t('rules_native')) : null,
+            ),
+            h('div', { style: S.chain }, parts),
+            rule.hint ? h('p', { style: S.ruleHint }, rule.hint) : null,
+          )
+        })
+
+        var headText =
+          status === 'ready'
+            ? fill(t('rules_count'), 'n', rules.length) +
+              ' · ' +
+              (check && check.ok ? t('rules_check_ok') : fill(t('rules_check_bad'), 'n', (check && check.errors ? check.errors.length : 0)))
+            : status === 'loading'
+              ? t('rules_loading')
+              : fill(t('rules_failed'), 'msg', error)
+
+        return h(
+          'div',
+          {},
+          h(
+            'div',
+            { style: S.card },
+            h('h2', { style: S.title }, t('rules_title')),
+            h('p', { style: S.sub }, t('rules_intro')),
+            h('p', { style: status === 'failed' ? S.err : S.ok }, headText),
+            h('p', { style: S.ruleHint }, t('rules_readonly')),
+          ),
+          status === 'ready' ? probeBox : null,
+          status === 'ready' ? list : null,
+        )
+      }
+    }
+
     function apply(ctx) {
       ctx.effect(() => ctx.locale.register(NS, { zh: zh, en: en }), 'dsh-sansan-humanize: dictionaries')
       var t = ctx.locale.bind(NS)
@@ -963,22 +1386,45 @@ window.__ModuleLoader__.load({
       var HeaderBadge = createHeaderBadge(t)
       var WorkspaceCard = createWorkspaceCard(t)
       var ConfigCard = createConfigCard(t)
+      var RulesPanel = createRulesPanel(t)
 
       function Page() {
+        var tabState = React.useState('settings')
+        var tab = tabState[0]
+        var setTab = tabState[1]
+
+        var tabBtn = function (key, label) {
+          return h(
+            'button',
+            { key: key, style: tab === key ? S.tabActive : S.tab, onClick: function () { setTab(key) } },
+            label,
+          )
+        }
+
+        var body =
+          tab === 'rules'
+            ? h(RulesPanel, {})
+            : h(
+                'div',
+                {},
+                h(
+                  'div',
+                  { style: S.card },
+                  h('h2', { style: S.title }, t('page_title')),
+                  h('p', { style: S.sub }, t('page_intro')),
+                ),
+                h(ThoughtflowEditor, {}),
+                h(PromptEditor, {}),
+                h(ConfigCard, {}),
+                h(WorkspaceCard, {}),
+                h(StatsCard, {}),
+              )
+
         return h(
           'div',
           { style: S.wrap },
-          h(
-            'div',
-            { style: S.card },
-            h('h2', { style: S.title }, t('page_title')),
-            h('p', { style: S.sub }, t('page_intro')),
-          ),
-          h(ThoughtflowEditor, {}),
-          h(PromptEditor, {}),
-          h(ConfigCard, {}),
-          h(WorkspaceCard, {}),
-          h(StatsCard, {}),
+          h('div', { style: S.tabs }, tabBtn('settings', t('tab_settings')), tabBtn('rules', t('tab_rules'))),
+          body,
         )
       }
 
