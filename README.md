@@ -87,3 +87,4 @@ profile 里以 link 装（`dsh plugin add link:<本目录>`），热加载，改
 - 0.8.2 思考总纲「四·想清楚」把 skill 提到工具前面（2026-12-04 主人定）：改成「先查上下文、记忆、现成的 skill、联网搜索、工具」，动手之前先看技能目录有没有归口的那一份，再往别处翻。
 - 0.9.0 改稿请求改走 DeepSeek 官方线，不跟主会话路由挂钩（2026-12-05 主人定）：主会话挂在 `opencode-go` 的 `deepseek-v4-pro` 上时，那模型没声明 reasoning 能力，改稿请求塞 `low` 直接报 `UNSUPPORTED_REASONING_EFFORT`，一次改不出来，兜底把第一稿原样放出去——看着就像"退了一次稿又被放出来"。现在 `rewriteProvider` / `rewriteModel` / `rewriteReasoningEffort` 都进配置，默认 `deepseek-official` + `deepseek-flash` + `low`，设置页能切到 `deepseek-account` 或 `deepseek-v4-pro`。
 - 0.9.1 语气词不再按配额凑（2026-12-04 主人定）：改稿提示词与思考总纲里的语气词段落，从「多用语气词」「句尾带着气收」改成「适当用、跟情绪自然加入」，没情绪就不硬挂；判定层照旧只看整段有没有，不看比例。
+- 0.9.2 后台请求不再走出口检查（2026-12-08 主人定）：会话标题、摘要这类带 `purpose` 的后台请求原样放过，只审主对话正文。以前只按「有正文、没工具调用、`finish=stop`」判断，标题请求三样全中，被当成正文退了三遍稿，改稿模型只能把标题越改越像标题，会话头徽标还挂着这个数。
