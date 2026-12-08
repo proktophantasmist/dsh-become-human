@@ -177,6 +177,9 @@ window.__ModuleLoader__.load({
       rules_more: '等 {n} 个',
       rules_edit: '编辑',
       rules_close: '关闭',
+      rules_ok: '确定',
+      rules_item_edit: '设置这个模块',
+      rules_item_hint: '拖动可以调整顺序，点一下打开设置',
       rules_dir: '判定逻辑',
       rules_pos: '位置',
       rules_pos_all: '全句',
@@ -368,6 +371,9 @@ window.__ModuleLoader__.load({
       rules_more: '+{n} more',
       rules_edit: 'Edit',
       rules_close: 'Close',
+      rules_ok: 'OK',
+      rules_item_edit: 'Module settings',
+      rules_item_hint: 'Drag to reorder, click to open settings',
       rules_dir: 'Matching logic',
       rules_pos: 'Position',
       rules_pos_all: 'anywhere',
@@ -433,6 +439,21 @@ window.__ModuleLoader__.load({
         gap: 10,
       },
       title: { margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--dsw-alias-label-primary)' },
+      moduleRow: { display: 'flex', flexWrap: 'wrap', gap: '6px', margin: '6px 0' },
+        moduleCard: {
+          display: 'flex',
+          alignItems: 'center',
+          gap: '6px',
+          padding: '6px 8px',
+          borderRadius: '8px',
+          border: '1px solid rgba(255,255,255,0.16)',
+          background: 'rgba(255,255,255,0.06)',
+          cursor: 'grab',
+          userSelect: 'none',
+        },
+        moduleKind: { fontSize: '11px', opacity: 0.6 },
+        moduleText: { fontSize: '13px' },
+        bracket: { fontSize: '15px', opacity: 0.7 },
       modalMask: {
         position: 'fixed',
         inset: 0,
@@ -1534,6 +1555,10 @@ window.__ModuleLoader__.load({
         var setProbe = probeState[1]
 
         var triedState = React.useState({ busy: false, summary: '', hits: [], error: '' })
+        var itemEditState = React.useState(null)
+        var itemEdit = itemEditState[0]
+        var setItemEdit = itemEditState[1]
+        var dragRef = React.useRef(null)
         var tried = triedState[0]
         var setTried = triedState[1]
 
@@ -1904,83 +1929,99 @@ window.__ModuleLoader__.load({
           )
         }
 
+        /** 模块卡片上的类型名。 */
+        function itemKindLabel(item) {
+          return item.kind === 'keyword'
+            ? t('rules_item_keyword')
+            : item.kind === 'wordlist'
+              ? t('rules_item_wordlist')
+              : t('rules_item_wildcard')
+        }
+
+        /** 模块卡片上的摘要。 */
+        function itemSummary(item) {
+          if (item.kind === 'keyword') return item.text || '（空）'
+          if (item.kind === 'wordlist') {
+            var words = item.words || []
+            if (!words.length) return '（空）'
+            return words.slice(0, 3).join('、') + (words.length > 3 ? '…' : '')
+          }
+          if (item.max == null) return item.min + ' 字以上'
+          if (item.min === item.max) return item.min + ' 字'
+          return item.min + '~' + item.max + ' 字'
+        }
+
+        /** 把一个模块挪到新位置，同组内排序。 */
+        function moveItemAt(id, path, from, to) {
+          patchExpr(id, function (expr) {
+            return mapExpr(expr, path, function (node) {
+              var items = (node.setting.items || []).slice()
+              var moved = items.splice(from, 1)[0]
+              items.splice(to, 0, moved)
+              return Object.assign({}, node, { setting: Object.assign({}, node.setting, { items: items }) })
+            })
+          })
+        }
+
         /** 编辑一张规则：名字、档位、频率、表达式树，全在这一块里改。 */
         function renderEditor(rule) {
           function renderTerm(node, path) {
             var setting = node.setting || {}
             var items = setting.items || []
-            var rows = items.map(function (item, index) {
-              var body
-              if (item.kind === 'keyword') {
-                body = h('input', {
-                  style: Object.assign({}, S.smallInput, { minWidth: 180 }),
-                  value: item.text,
-                  onChange: function (event) {
-                    patchItemAt(rule.id, path, index, { text: event.target.value })
-                  },
-                })
-              } else if (item.kind === 'wordlist') {
-                body = h('input', {
-                  style: Object.assign({}, S.smallInput, { minWidth: 260 }),
-                  placeholder: t('rules_words_hint'),
-                  value: (item.words || []).join(','),
-                  onChange: function (event) {
-                    patchItemAt(rule.id, path, index, {
-                      words: event.target.value
-                        .split(',')
-                        .map(function (word) {
-                          return word.trim()
-                        })
-                        .filter(function (word) {
-                          return word !== ''
-                        }),
-                    })
-                  },
-                })
-              } else {
-                body = h(
-                  'span',
-                  { style: S.editRow },
-                  h('input', {
-                    type: 'number',
-                    min: 0,
-                    style: Object.assign({}, S.smallInput, { width: 56 }),
-                    value: item.min,
-                    onChange: function (event) {
-                      patchItemAt(rule.id, path, index, { min: Number(event.target.value) || 0 })
+            var rows = h(
+              'div',
+              { style: S.moduleRow },
+              items.map(function (item, index) {
+                return h(
+                  'div',
+                  {
+                    key: 'it' + index,
+                    style: S.moduleCard,
+                    draggable: true,
+                    title: t('rules_item_hint'),
+                    onClick: function () {
+                      setItemEdit({
+                        ruleId: rule.id,
+                        path: path,
+                        index: index,
+                        draft: Object.assign({}, item),
+                      })
                     },
-                  }),
-                  h('span', { style: S.editLabel }, '~'),
-                  h('input', {
-                    type: 'number',
-                    min: 0,
-                    style: Object.assign({}, S.smallInput, { width: 56 }),
-                    value: item.max == null ? '' : item.max,
-                    placeholder: '∞',
-                    onChange: function (event) {
-                      var raw = event.target.value.trim()
-                      patchItemAt(rule.id, path, index, { max: raw === '' ? null : Number(raw) || 0 })
+                    onDragStart: function (event) {
+                      dragRef.current = { path: path, index: index }
+                      try {
+                        event.dataTransfer.setData('text/plain', String(index))
+                      } catch (err) {}
                     },
-                  }),
+                    onDragOver: function (event) {
+                      if (!dragRef.current) return
+                      event.preventDefault()
+                    },
+                    onDrop: function (event) {
+                      event.preventDefault()
+                      var from = dragRef.current
+                      dragRef.current = null
+                      if (!from || from.path.join('.') !== path.join('.')) return
+                      if (from.index === index) return
+                      moveItemAt(rule.id, path, from.index, index)
+                    },
+                  },
+                  h('span', { style: S.moduleKind }, itemKindLabel(item)),
+                  h('span', { style: S.moduleText }, itemSummary(item)),
+                  h(
+                    'button',
+                    {
+                      style: S.dangerBtn,
+                      onClick: function (event) {
+                        event.stopPropagation()
+                        removeItemAt(rule.id, path, index)
+                      },
+                    },
+                    '×',
+                  ),
                 )
-              }
-              return h(
-                'div',
-                { key: 'it' + index, style: S.editRow },
-                h(
-                  'span',
-                  { style: S.editLabel },
-                  item.kind === 'keyword'
-                    ? t('rules_item_keyword')
-                    : item.kind === 'wordlist'
-                      ? t('rules_item_wordlist')
-                      : t('rules_item_wildcard'),
-                ),
-                body,
-                h('button', { style: S.dangerBtn, onClick: function () { removeItemAt(rule.id, path, index) } }, '×'),
-              )
-            })
-
+              }),
+            )
             return h(
               'div',
               { style: S.groupBox },
@@ -2049,7 +2090,18 @@ window.__ModuleLoader__.load({
                 h('button', { style: S.miniBtn, onClick: function () { flipJoin(rule.id, path) } }, node.type === 'or' ? t('rules_to_and') : t('rules_to_or')),
               ),
             )
-            return h('div', { style: S.groupBox }, kids)
+            return h(
+              'div',
+              { style: S.groupBox },
+              h(
+                'div',
+                { style: S.editRow },
+                h('span', { style: S.bracket }, '（'),
+                h('span', { style: S.editLabel }, join),
+                h('span', { style: S.bracket }, '）'),
+              ),
+              kids,
+            )
           }
 
           var rate = rule.rate || null
@@ -2174,6 +2226,110 @@ window.__ModuleLoader__.load({
             }),
           )
 
+          var itemModal =
+            itemEdit && itemEdit.ruleId === rule.id
+              ? h(
+                  'div',
+                  { style: S.modalMask, onClick: function () { setItemEdit(null) } },
+                  h(
+                    'div',
+                    {
+                      style: S.modalBox,
+                      onClick: function (event) {
+                        event.stopPropagation()
+                      },
+                    },
+                    h('h3', { style: S.title }, t('rules_item_edit')),
+                    h('div', { style: S.editRow }, h('span', { style: S.editLabel }, itemKindLabel(itemEdit.draft))),
+                    itemEdit.draft.kind === 'keyword'
+                      ? h('input', {
+                          style: Object.assign({}, S.smallInput, { minWidth: 260 }),
+                          value: itemEdit.draft.text || '',
+                          onChange: function (event) {
+                            setItemEdit(
+                              Object.assign({}, itemEdit, {
+                                draft: Object.assign({}, itemEdit.draft, { text: event.target.value }),
+                              }),
+                            )
+                          },
+                        })
+                      : itemEdit.draft.kind === 'wordlist'
+                        ? h('input', {
+                            style: Object.assign({}, S.smallInput, { minWidth: 300 }),
+                            placeholder: t('rules_words_hint'),
+                            value: (itemEdit.draft.words || []).join(','),
+                            onChange: function (event) {
+                              setItemEdit(
+                                Object.assign({}, itemEdit, {
+                                  draft: Object.assign({}, itemEdit.draft, {
+                                    words: event.target.value
+                                      .split(',')
+                                      .map(function (word) {
+                                        return word.trim()
+                                      })
+                                      .filter(function (word) {
+                                        return word !== ''
+                                      }),
+                                  }),
+                                }),
+                              )
+                            },
+                          })
+                        : h(
+                            'div',
+                            { style: S.editRow },
+                            h('input', {
+                              type: 'number',
+                              min: 0,
+                              style: Object.assign({}, S.smallInput, { width: 64 }),
+                              value: itemEdit.draft.min,
+                              onChange: function (event) {
+                                setItemEdit(
+                                  Object.assign({}, itemEdit, {
+                                    draft: Object.assign({}, itemEdit.draft, { min: Number(event.target.value) || 0 }),
+                                  }),
+                                )
+                              },
+                            }),
+                            h('span', { style: S.editLabel }, '~'),
+                            h('input', {
+                              type: 'number',
+                              min: 0,
+                              style: Object.assign({}, S.smallInput, { width: 64 }),
+                              value: itemEdit.draft.max == null ? '' : itemEdit.draft.max,
+                              placeholder: '∞',
+                              onChange: function (event) {
+                                var raw = event.target.value.trim()
+                                setItemEdit(
+                                  Object.assign({}, itemEdit, {
+                                    draft: Object.assign({}, itemEdit.draft, {
+                                      max: raw === '' ? null : Number(raw) || 0,
+                                    }),
+                                  }),
+                                )
+                              },
+                            }),
+                          ),
+                    h(
+                      'div',
+                      { style: S.editRow },
+                      h(
+                        'button',
+                        {
+                          style: S.btnPrimary,
+                          onClick: function () {
+                            patchItemAt(itemEdit.ruleId, itemEdit.path, itemEdit.index, itemEdit.draft)
+                            setItemEdit(null)
+                          },
+                        },
+                        t('rules_ok'),
+                      ),
+                      h('button', { style: S.btn, onClick: function () { setItemEdit(null) } }, t('rules_close')),
+                    ),
+                  ),
+                )
+              : null
+
           return h(
             'div',
             { style: S.editBox },
@@ -2191,6 +2347,7 @@ window.__ModuleLoader__.load({
               h('button', { style: S.btn, onClick: cancelEdit }, t('rules_cancel')),
               h('button', { style: S.dangerBtn, onClick: function () { removeRule(rule.id) } }, t('rules_delete_rule')),
             ),
+            itemModal,
           )
         }
         var probeBox = h(
