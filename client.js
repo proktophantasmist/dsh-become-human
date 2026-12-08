@@ -41,8 +41,8 @@ window.__ModuleLoader__.load({
 
     var zh = {
       nav: '出口检查',
-      page_title: '三三出口检查',
-      page_intro: '这里管两件事。上面是思考总纲，三三每轮开口前走的六步就排在人设卡前面；下面是改稿提示词，第一稿被拦下来重说时递给它看。两边各存各的，保存完下一轮说话就按新的走，不用重启。',
+      page_title: '出口检查',
+      page_intro: '上段是思考总纲，每轮生成前注入系统提示词，位于人设卡之前；下段是改稿提示词，第一稿被拦截时随请求下发。两部分独立保存，下一轮生效，无需重启。',
 
       thoughtflow_title: '思考总纲',
       thoughtflow_intro: '这段正文原样注进系统提示词，位置在人设卡之前。改它就是改流程，改完点保存，下一轮说话就用新的。',
@@ -50,7 +50,7 @@ window.__ModuleLoader__.load({
       thoughtflow_empty: '总纲不能空着，这片是它唯一的内容。',
 
       prompt_title: '改稿提示词',
-      prompt_intro: '三三的第一稿被拦下来重说时，这段话就跟在后面递给它看。想让它多带点人味、少犯哪些词，改这里就行。',
+      prompt_intro: '第一稿被拦截重写时，这段提示词随请求一起下发。',
       prompt_hint: '这段话是原样接在系统提示后面的，改字就是改要求。',
       prompt_empty: '提示词不能空着，不然拦下来的稿子没话可听。',
 
@@ -95,7 +95,7 @@ window.__ModuleLoader__.load({
       badge_title: '上一轮被退 {n} 次 · {t}',
 
       workspace_title: '不审稿的工作区',
-      workspace_intro: '勾掉的工作区里，三三的回复原样放出去，不查语气、不查标点，也不改稿。qq 聊天这种正文根本不会发进消息的会话，就适合放进来。',
+      workspace_intro: '勾选的工作区不做出口检查，回复原样发出，不查语气、标点和改稿。正文不进入消息的会话适合列入。',
       workspace_none: '还没有勾掉任何工作区，这里的会话都照常审稿。',
       workspace_pick: '选一个工作区加进来',
       workspace_empty: '还没有工作区，或者这个 dsh 里一个都没建。',
@@ -125,7 +125,7 @@ window.__ModuleLoader__.load({
       tab_settings: '设置',
       tab_rules: '规则',
       rules_title: '出口检查规则',
-      rules_intro: '三三开口前，这些话和句式会被拦下来。每张卡是一条规则，横着读就是它怎么拼出来的：关键词、词表、任意几个字，按顺序连起来。上面那格可以拿话试跑，看哪条会命中，不放心就先在这儿试。',
+      rules_intro: '以下词句与句式命中即拦截。每条规则一张卡片，横向为构成：关键词、词表、通配符按顺序拼接。上方输入框可试跑，查看命中结果。',
       rules_loading: '正在读规则…',
       rules_failed: '读不到规则：{msg}',
       rules_count: '一共 {n} 条规则',
@@ -231,7 +231,7 @@ window.__ModuleLoader__.load({
     var en = {
       nav: 'Output check',
       page_title: 'Output check',
-      page_intro: 'Two things live here. The thought-flow body is injected ahead of the persona card on every turn; the rewrite prompt is handed to the model when a first draft is held back. Each saves on its own and applies on the next turn — no restart.',
+      page_intro: 'The thought-flow body is injected into the system prompt ahead of the persona card on every turn; the rewrite prompt is sent when a first draft is held back. Both save independently and apply on the next turn, no restart needed.',
 
       thoughtflow_title: 'Thought flow',
       thoughtflow_intro: 'Injected verbatim into the system prompt, ahead of the persona card.',
@@ -284,7 +284,7 @@ window.__ModuleLoader__.load({
       badge_title: '{n} rewrite(s) last turn · {t}',
 
       workspace_title: 'Workspaces without review',
-      workspace_intro: 'Replies from the workspaces checked here are released as-is: no tone check, no punctuation check, no rewrite. Sessions whose text never reaches the chat, like QQ, belong here.',
+      workspace_intro: 'Checked workspaces skip the output check: no tone check, no punctuation check, no rewrite. Sessions whose text never reaches the chat, such as QQ, belong here.',
       workspace_none: 'No workspace is skipped yet; every session here is still checked.',
       workspace_pick: 'Add a workspace',
       workspace_empty: 'No workspaces yet, or none registered in this dsh.',
@@ -314,7 +314,7 @@ window.__ModuleLoader__.load({
       tab_settings: 'Settings',
       tab_rules: 'Rules',
       rules_title: 'Outbound check rules',
-      rules_intro: 'Before Sansan speaks, these phrases and patterns get caught. Each card is one rule, read left to right the way it is assembled: keyword, word list, any-N-characters, chained in order. Use the box below to try a paragraph and see which rules fire.',
+      rules_intro: 'These phrases and patterns are caught before sending. Each card is one rule, read left to right: keyword, word list, wildcard, chained in order. Use the box below to test a paragraph and see which rules fire.',
       rules_loading: 'Loading rules…',
       rules_failed: 'Cannot load rules: {msg}',
       rules_count: '{n} rules in total',
