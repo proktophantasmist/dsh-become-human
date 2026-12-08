@@ -1841,25 +1841,10 @@ window.__ModuleLoader__.load({
             return h('div', { style: S.groupBox }, kids)
           }
 
-          var rate = rule.rate || {}
-          var rateMode =
-            rule.rate == null ? 'none' : rate.minCount != null || rate.maxCount != null ? 'count' : 'percent'
-          var minValue =
-            rateMode === 'count'
-              ? rate.minCount == null
-                ? ''
-                : rate.minCount
-              : rate.minFraction == null
-                ? ''
-                : Math.round(rate.minFraction * 100)
-          var maxValue =
-            rateMode === 'count'
-              ? rate.maxCount == null
-                ? ''
-                : rate.maxCount
-              : rate.maxFraction == null
-                ? ''
-                : Math.round(rate.maxFraction * 100)
+          var rate = rule.rate || null
+          var rateMode = rate == null ? 'none' : rate.kind === 'count' ? 'count' : 'percent'
+          var minValue = rate == null || rate.min == null ? '' : rate.min
+          var maxValue = rate == null || rate.max == null ? '' : rate.max
           var rateBox = h(
             'div',
             { style: S.editRow },
@@ -1874,8 +1859,8 @@ window.__ModuleLoader__.load({
               ],
               function (value) {
                 if (value === 'none') patchRule(rule.id, { rate: null })
-                else if (value === 'percent') patchRule(rule.id, { rate: { minFraction: null, maxFraction: null } })
-                else patchRule(rule.id, { rate: { minCount: null, maxCount: null } })
+                else if (value === 'percent') patchRule(rule.id, { rate: { kind: 'percent', min: null, max: 100 } })
+                else patchRule(rule.id, { rate: { kind: 'count', min: null, max: null } })
               },
             ),
             rateMode === 'none'
@@ -1888,8 +1873,7 @@ window.__ModuleLoader__.load({
                   onChange: function (event) {
                     var raw = event.target.value.trim()
                     var value = raw === '' ? null : Number(raw)
-                    if (rateMode === 'count') patchRule(rule.id, { rate: Object.assign({}, rate, { minCount: value }) })
-                    else patchRule(rule.id, { rate: Object.assign({}, rate, { minFraction: value == null ? null : value / 100 }) })
+                    patchRule(rule.id, { rate: Object.assign({}, rate, { min: value }) })
                   },
                 }),
             rateMode === 'none' ? null : h('span', { style: S.editLabel }, '~'),
@@ -1900,12 +1884,11 @@ window.__ModuleLoader__.load({
                   min: 0,
                   style: Object.assign({}, S.smallInput, { width: 64 }),
                   value: maxValue,
-                  placeholder: '∞',
+                  placeholder: rateMode === 'percent' ? '100' : '∞',
                   onChange: function (event) {
                     var raw = event.target.value.trim()
                     var value = raw === '' ? null : Number(raw)
-                    if (rateMode === 'count') patchRule(rule.id, { rate: Object.assign({}, rate, { maxCount: value }) })
-                    else patchRule(rule.id, { rate: Object.assign({}, rate, { maxFraction: value == null ? null : value / 100 }) })
+                    patchRule(rule.id, { rate: Object.assign({}, rate, { max: value }) })
                   },
                 }),
           )
