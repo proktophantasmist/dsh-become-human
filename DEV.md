@@ -209,9 +209,9 @@
 
 ## 八、提示词生成与校验（0.11.0）
 
-- 生成：`lib/rule-model.js` 的 `generateRulesPrompt(rules)` 按 `tag` 归组，每组输出 `【tag】`、hint 行、`· 禁用词句：词1、词2…`（词从表达式树里递归收集再按 Set 去重）。
+- 生成：`lib/rule-model.js` 的 `generateRulesPrompt(rules)` 按 `tag` 归组，每组输出一行 `**tag** 词1、词2…`（词从表达式树里递归收集再按 Set 去重）。hint 不进提示词，只给界面用。
 - 预览：`POST /api/dsh-sansan-humanize/rules/preview`（`handleRulesPreview`），body 可带 `rules`，不带就用当前生效那份，只读不写。
-- 写入：`POST /api/dsh-sansan-humanize/rules/apply`（`handleRulesApply`），只替换 `<!-- BEGIN sansan:rules -->` 与 `<!-- END sansan:rules -->` 之间的内容，两份文件各写一份 `.bak-rules` 备份；找不到锚点就整次失败，不半途写。
-- 锚点：`lib/thoughtflow.md` 包住原来的禁用词清单（68 行那头），`lib/rewrite-prompt.md` 挂在末尾。用户手改文件时锚点不要删。
+- 写入：`POST /api/dsh-sansan-humanize/rules/apply`（`handleRulesApply`），只写思考总纲，替换 `<!-- BEGIN sansan:rules -->` 与 `<!-- END sansan:rules -->` 之间的内容，写前留一份 `.bak-rules`；找不到锚点就整次失败，不半途写。退稿提示词不挂规则段。
+- 锚点：`lib/thoughtflow.md` 包住原来的禁用词清单（68 行那头）。用户手改文件时锚点不要删。
 - 校验：`POST /api/dsh-sansan-humanize/rules/check`（`handleRuleCheck`）复用 `validateRules`，前端 `stageRule()` 先调它，`ok:false` 就不关弹窗、把错误挂在顶部。
 - 红黄说明：编辑框 `head` 下面那句 `rules_sev_help`。
