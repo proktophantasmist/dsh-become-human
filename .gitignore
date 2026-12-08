@@ -16,3 +16,4 @@ capture/
 
 # 改稿提示词与总纲的旧版备份，是本机留档，不进 git
 lib/backups/
+lib/*.bak-rules

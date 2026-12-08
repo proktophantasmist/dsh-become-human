@@ -35,6 +35,9 @@ window.__ModuleLoader__.load({
     var API_CONFIG = '/api/dsh-sansan-humanize/config'
     var API_RULES = '/api/dsh-sansan-humanize/rules'
     var API_RULES_TRY = '/api/dsh-sansan-humanize/rules/try'
+    var API_RULES_PREVIEW = '/api/dsh-sansan-humanize/rules/preview'
+    var API_RULES_CHECK = '/api/dsh-sansan-humanize/rules/check'
+    var API_RULES_APPLY = '/api/dsh-sansan-humanize/rules/apply'
 
     var zh = {
       nav: '出口检查',
@@ -213,6 +216,15 @@ window.__ModuleLoader__.load({
       rules_desc_rate_count: '整篇命中 {a}~{b} 句',
       rules_desc_sev_red: '判红',
       rules_desc_sev_yellow: '判黄',
+      rules_sev_help: '红档命中就退稿；黄档第一次退稿提醒，第二次之后放过。',
+      rules_preview: '生成提示词',
+      rules_preview_title: '提示词预览',
+      rules_preview_hint: '同一个标签的规则拼在一起，整段复制去替换提示词里的规则区。',
+      rules_preview_failed: '生成不了：{msg}',
+      rules_apply: '写入两份提示词',
+      rules_applied: '写好了：{names}',
+      rules_apply_failed: '写不进去：{msg}',
+      rules_check_failed: '这条还过不了：{msg}',
       rules_compound: '这条是复合规则（且 / 或），先在界面外改，界面只认单条。',
     }
 
@@ -393,6 +405,15 @@ window.__ModuleLoader__.load({
       rules_desc_rate_count: 'hits {a}~{b} sentences',
       rules_desc_sev_red: 'red',
       rules_desc_sev_yellow: 'yellow',
+      rules_sev_help: 'Red: one hit and the reply is bounced. Yellow: reminded once, then let through.',
+      rules_preview: 'Generate prompt',
+      rules_preview_title: 'Prompt preview',
+      rules_preview_hint: 'Rules sharing a tag are grouped together. Copy the block into the prompt rule section.',
+      rules_preview_failed: 'Cannot generate: {msg}',
+      rules_apply: 'Write into both prompts',
+      rules_applied: 'Written: {names}',
+      rules_apply_failed: 'Cannot write: {msg}',
+      rules_check_failed: 'Not ready yet: {msg}',
       rules_compound: 'Composite rule (and/or). Edit it outside the UI for now; the panel only handles single terms.',
     }
 
@@ -1532,6 +1553,10 @@ window.__ModuleLoader__.load({
         var notice = noticeState[0]
         var setNotice = noticeState[1]
 
+        var previewState = React.useState(null)
+        var preview = previewState[0]
+        var setPreview = previewState[1]
+
         var dirty = JSON.stringify(rules) !== JSON.stringify(saved)
 
         function load() {
@@ -1704,6 +1729,46 @@ window.__ModuleLoader__.load({
           setNotice('')
         }
 
+        function openPreview() {
+          setPreview({ loading: true })
+          fetch(API_RULES_PREVIEW, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ rules: rules }),
+          })
+            .then(function (res) {
+              return res.json()
+            })
+            .then(function (data) {
+              if (!data || data.ok === false) throw new Error((data && data.error) || 'preview failed')
+              setPreview({ text: data.text })
+            })
+            .catch(function (err) {
+              setPreview({ error: String((err && err.message) || err) })
+            })
+        }
+
+        function applyPreview() {
+          var text = preview && preview.text != null ? preview.text : ''
+          setPreview({ text: text, applying: true })
+          fetch(API_RULES_APPLY, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ rules: rules }),
+          })
+            .then(function (res) {
+              return res.json()
+            })
+            .then(function (data) {
+              if (!data || data.ok === false) throw new Error((data && data.error) || 'apply failed')
+              setPreview(null)
+              setNotice(fill(t('rules_applied'), 'names', (data.wrote || []).join('、')))
+            })
+            .catch(function (err) {
+              setPreview({ text: text, error: String((err && err.message) || err) })
+            })
+        }
+
         function removeRule(id) {
           if (typeof window !== 'undefined' && window.confirm && !window.confirm(t('rules_delete_confirm'))) return
           setRules(
@@ -1724,9 +1789,32 @@ window.__ModuleLoader__.load({
         }
 
         function stageRule() {
-          setEditingId(null)
-          setBackup(null)
-          setNotice(t('rules_staged'))
+          var rule = findRule(editingId)
+          if (!rule) {
+            setEditingId(null)
+            setBackup(null)
+            return
+          }
+          fetch(API_RULES_CHECK, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ rule: rule }),
+          })
+            .then(function (res) {
+              return res.json()
+            })
+            .then(function (data) {
+              if (data && data.ok === false) {
+                setNotice(fill(t('rules_check_failed'), 'msg', (data.errors || []).join('；')))
+                return
+              }
+              setEditingId(null)
+              setBackup(null)
+              setNotice(t('rules_staged'))
+            })
+            .catch(function (err) {
+              setNotice(fill(t('rules_check_failed'), 'msg', String((err && err.message) || err)))
+            })
         }
 
         function cancelEdit() {
@@ -2063,6 +2151,7 @@ window.__ModuleLoader__.load({
             'div',
             { style: S.editBox },
             head,
+            h('p', { style: S.ruleHint }, t('rules_sev_help')),
             hintRow,
             rateBox,
             renderNode(rule.expr, []),
@@ -2210,6 +2299,50 @@ window.__ModuleLoader__.load({
                 ),
               )
             : null,
+          preview
+            ? h(
+                'div',
+                {
+                  style: S.modalMask,
+                  onClick: function (event) {
+                    if (event.target === event.currentTarget) setPreview(null)
+                  },
+                },
+                h(
+                  'div',
+                  { style: S.modalBox },
+                  h(
+                    'div',
+                    { style: S.modalHead },
+                    h('h3', { style: S.title }, t('rules_preview_title')),
+                    h('button', { style: S.miniBtn, onClick: function () { setPreview(null) } }, '×'),
+                  ),
+                  h('p', { style: S.ruleHint }, t('rules_preview_hint')),
+                  preview.error
+                    ? h('p', {
+                        style: Object.assign({}, S.ruleHint, { color: 'var(--dsw-alias-status-danger, #d33)' }),
+                      }, fill(t('rules_preview_failed'), 'msg', preview.error))
+                    : null,
+                  preview.loading ? h('p', { style: S.ruleHint }, '…') : null,
+                  preview.text != null
+                    ? h('textarea', {
+                        style: Object.assign({}, S.editor, { minHeight: 260 }),
+                        value: preview.text,
+                        readOnly: true,
+                      })
+                    : null,
+                  h(
+                    'div',
+                    { style: S.editRow },
+                    h(
+                      'button',
+                      { style: S.btnPrimary, onClick: applyPreview, disabled: preview.applying },
+                      t('rules_apply'),
+                    ),
+                  ),
+                ),
+              )
+            : null,
           status === 'ready'
             ? h(
                 'div',
@@ -2220,6 +2353,7 @@ window.__ModuleLoader__.load({
                   busy ? t('rules_saving') : t('rules_save'),
                 ),
                 h('button', { style: S.btn, onClick: resetAll, disabled: busy }, t('rules_reset')),
+                h('button', { style: S.btn, onClick: openPreview, disabled: busy }, t('rules_preview')),
                 h('span', { style: S.ruleRate }, dirty ? t('rules_dirty') : t('rules_clean')),
               )
             : null,
