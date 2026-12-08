@@ -150,6 +150,27 @@ window.__ModuleLoader__.load({
       rules_rate_percent: '命中 {a}%~{b}% 的句子',
       rules_rate_count: '命中 {a}~{b} 句',
       rules_more: '等 {n} 个',
+      rules_edit: '编辑',
+      rules_close: '关闭',
+      rules_dir: '方向',
+      rules_pos: '位置',
+      rules_pos_all: '全句',
+      rules_add_keyword: '+ 关键词',
+      rules_add_wordlist: '+ 词表',
+      rules_add_wildcard: '+ 任意字',
+      rules_stage: '暂存',
+      rules_cancel: '撤销这条',
+      rules_staged: '这条先放着，点下面保存才真生效。',
+      rules_saved: '存好了，用掉 {ms}ms。下一轮就按新的判。',
+      rules_save_failed: '存不进：{msg}',
+      rules_save: '保存',
+      rules_saving: '正在存…',
+      rules_dirty: '有没保存的修改',
+      rules_clean: '和磁盘上一致',
+      rules_reset: '恢复默认',
+      rules_reset_confirm: '整张表回到出厂那 21 条？改过的就没了。',
+      rules_reset_done: '已经回到出厂那一份。',
+      rules_compound: '这条是复合规则（且 / 或），先在界面外改，界面只认单条。',
     }
 
     var en = {
@@ -266,6 +287,27 @@ window.__ModuleLoader__.load({
       rules_rate_percent: 'fires on {a}%~{b}% of sentences',
       rules_rate_count: 'fires {a}~{b} times',
       rules_more: '+{n} more',
+      rules_edit: 'Edit',
+      rules_close: 'Close',
+      rules_dir: 'Direction',
+      rules_pos: 'Position',
+      rules_pos_all: 'anywhere',
+      rules_add_keyword: '+ keyword',
+      rules_add_wordlist: '+ word list',
+      rules_add_wildcard: '+ any chars',
+      rules_stage: 'Stage',
+      rules_cancel: 'Discard these',
+      rules_staged: 'Kept here. Nothing changes until you hit save below.',
+      rules_saved: 'Saved in {ms}ms. Next turn uses it.',
+      rules_save_failed: 'Cannot save: {msg}',
+      rules_save: 'Save',
+      rules_saving: 'Saving…',
+      rules_dirty: 'unsaved changes',
+      rules_clean: 'matches disk',
+      rules_reset: 'Restore defaults',
+      rules_reset_confirm: 'Reset the whole table to the shipped 21 rules? Your edits go away.',
+      rules_reset_done: 'Back to the shipped table.',
+      rules_compound: 'Composite rule (and/or). Edit it outside the UI for now; the panel only handles single terms.',
     }
 
     var S = {
@@ -501,6 +543,66 @@ window.__ModuleLoader__.load({
         padding: '4px 0',
         fontSize: 12.5,
         color: 'var(--dsw-alias-label-secondary)',
+      },
+      miniBtn: {
+        padding: '2px 8px',
+        borderRadius: 'var(--dsw-radius-sm)',
+        border: '1px solid var(--dsw-alias-border-l3)',
+        background: 'transparent',
+        color: 'var(--dsw-alias-label-secondary)',
+        fontSize: 11.5,
+        cursor: 'pointer',
+      },
+      editBox: {
+        marginTop: 10,
+        paddingTop: 10,
+        borderTop: '1px dashed var(--dsw-alias-border-l3)',
+      },
+      editRow: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 8 },
+      editLabel: { fontSize: 11.5, color: 'var(--dsw-alias-label-tertiary)' },
+      smallInput: {
+        padding: '3px 6px',
+        borderRadius: 'var(--dsw-radius-sm)',
+        border: '1px solid var(--dsw-alias-border-l3)',
+        background: 'var(--dsw-alias-bg-layer-2)',
+        color: 'var(--dsw-alias-label-primary)',
+        fontSize: 12,
+        fontFamily: 'inherit',
+      },
+      tagBtn: {
+        padding: '2px 8px',
+        borderRadius: 'var(--dsw-radius-sm)',
+        border: '1px solid var(--dsw-alias-border-l3)',
+        background: 'var(--dsw-alias-bg-layer-3)',
+        color: 'var(--dsw-alias-label-primary)',
+        fontSize: 11.5,
+        cursor: 'pointer',
+      },
+      tagActive: {
+        padding: '2px 8px',
+        borderRadius: 'var(--dsw-radius-sm)',
+        border: '1px solid var(--dsw-alias-state-business-primary)',
+        background: 'var(--dsw-alias-state-business-primary)',
+        color: '#fff',
+        fontSize: 11.5,
+        cursor: 'pointer',
+      },
+      dangerBtn: {
+        padding: '2px 6px',
+        border: 'none',
+        background: 'transparent',
+        color: 'var(--dsw-alias-state-error-primary)',
+        cursor: 'pointer',
+        fontSize: 12,
+      },
+      footer: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 10,
+        marginTop: 4,
+        paddingTop: 12,
+        borderTop: '1px solid var(--dsw-alias-border-l3)',
+        flexWrap: 'wrap',
       },
     }
 
@@ -1217,11 +1319,34 @@ window.__ModuleLoader__.load({
         var tried = triedState[0]
         var setTried = triedState[1]
 
+        var savedState = React.useState([])
+        var saved = savedState[0]
+        var setSaved = savedState[1]
+
+        var editState = React.useState(null)
+        var editingId = editState[0]
+        var setEditingId = editState[1]
+
+        var backupState = React.useState(null)
+        var backup = backupState[0]
+        var setBackup = backupState[1]
+
+        var busyState = React.useState(false)
+        var busy = busyState[0]
+        var setBusy = busyState[1]
+
+        var noticeState = React.useState('')
+        var notice = noticeState[0]
+        var setNotice = noticeState[1]
+
+        var dirty = JSON.stringify(rules) !== JSON.stringify(saved)
+
         function load() {
           setStatus('loading')
           readJson(API_RULES)
             .then(function (body) {
               setRules(body.rules || [])
+              setSaved(body.rules || [])
               setCheck(body.check || null)
               setStatus('ready')
             })
@@ -1260,6 +1385,259 @@ window.__ModuleLoader__.load({
             })
             .catch(function (err) {
               setTried({ busy: false, summary: '', hits: [], error: String(err && err.message ? err.message : err) })
+            })
+        }
+
+        function findRule(id) {
+          for (var i = 0; i < rules.length; i += 1) if (rules[i].id === id) return rules[i]
+          return null
+        }
+
+        function replaceRule(id, next) {
+          setRules(
+            rules.map(function (item) {
+              return item.id === id ? next : item
+            }),
+          )
+        }
+
+        function patchRule(id, patch) {
+          setRules(
+            rules.map(function (item) {
+              return item.id === id ? Object.assign({}, item, patch) : item
+            }),
+          )
+        }
+
+        function patchSetting(id, patch) {
+          setRules(
+            rules.map(function (item) {
+              if (item.id !== id || !item.expr || item.expr.type !== 'term') return item
+              return Object.assign({}, item, {
+                expr: Object.assign({}, item.expr, {
+                  setting: Object.assign({}, item.expr.setting, patch),
+                }),
+              })
+            }),
+          )
+        }
+
+        function patchItem(id, index, patch) {
+          var rule = findRule(id)
+          if (!rule || !rule.expr || rule.expr.type !== 'term') return
+          var items = (rule.expr.setting.items || []).map(function (item, i) {
+            return i === index ? Object.assign({}, item, patch) : item
+          })
+          patchSetting(id, { items: items })
+        }
+
+        function addItem(id, kind) {
+          var rule = findRule(id)
+          if (!rule || !rule.expr || rule.expr.type !== 'term') return
+          var item =
+            kind === 'keyword'
+              ? { kind: 'keyword', text: '' }
+              : kind === 'wordlist'
+                ? { kind: 'wordlist', words: [], label: '' }
+                : { kind: 'wildcard', min: 0, max: 2 }
+          patchSetting(id, { items: (rule.expr.setting.items || []).concat([item]) })
+        }
+
+        function removeItem(id, index) {
+          var rule = findRule(id)
+          if (!rule || !rule.expr || rule.expr.type !== 'term') return
+          var items = (rule.expr.setting.items || []).filter(function (item, i) {
+            return i !== index
+          })
+          patchSetting(id, { items: items })
+        }
+
+        function openEdit(rule) {
+          setEditingId(rule.id)
+          setBackup(JSON.parse(JSON.stringify(rule)))
+          setNotice('')
+        }
+
+        function stageRule() {
+          setEditingId(null)
+          setBackup(null)
+          setNotice(t('rules_staged'))
+        }
+
+        function cancelEdit() {
+          if (backup) replaceRule(backup.id, backup)
+          setEditingId(null)
+          setBackup(null)
+          setNotice('')
+        }
+
+        function saveAll() {
+          setBusy(true)
+          setNotice('')
+          fetch(API_RULES, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ rules: rules }),
+          })
+            .then(function (res) {
+              return res.json()
+            })
+            .then(function (body) {
+              setBusy(false)
+              if (!body.ok) throw new Error(body.error || 'save failed')
+              setSaved(rules)
+              setNotice(fill(t('rules_saved'), 'ms', body.ms))
+            })
+            .catch(function (err) {
+              setBusy(false)
+              setNotice(fill(t('rules_save_failed'), 'msg', String(err && err.message ? err.message : err)))
+            })
+        }
+
+        function renderEditor(rule) {
+          if (!rule.expr || rule.expr.type !== 'term') {
+            return h('div', { style: S.editBox }, h('p', { style: S.ruleHint }, t('rules_compound')))
+          }
+          var setting = rule.expr.setting || {}
+          var items = setting.items || []
+          var pick = function (key, label, active, onClick) {
+            return h('button', { key: key, style: active ? S.tagActive : S.tagBtn, onClick: onClick }, label)
+          }
+          var rows = items.map(function (item, index) {
+            var body
+            if (item.kind === 'keyword') {
+              body = h('input', {
+                style: Object.assign({}, S.smallInput, { minWidth: 180 }),
+                value: item.text,
+                onChange: function (event) {
+                  patchItem(rule.id, index, { text: event.target.value })
+                },
+              })
+            } else if (item.kind === 'wordlist') {
+              body = h('input', {
+                style: Object.assign({}, S.smallInput, { minWidth: 260 }),
+                value: (item.words || []).join(','),
+                onChange: function (event) {
+                  patchItem(rule.id, index, {
+                    words: event.target.value
+                      .split(',')
+                      .map(function (word) {
+                        return word.trim()
+                      })
+                      .filter(function (word) {
+                        return word !== ''
+                      }),
+                  })
+                },
+              })
+            } else {
+              body = h(
+                'span',
+                { style: S.editRow },
+                h('input', {
+                  type: 'number',
+                  min: 0,
+                  style: Object.assign({}, S.smallInput, { width: 56 }),
+                  value: item.min,
+                  onChange: function (event) {
+                    patchItem(rule.id, index, { min: Number(event.target.value) || 0 })
+                  },
+                }),
+                h('span', { style: S.editLabel }, '~'),
+                h('input', {
+                  type: 'number',
+                  min: 0,
+                  style: Object.assign({}, S.smallInput, { width: 56 }),
+                  value: item.max == null ? '' : item.max,
+                  placeholder: '∞',
+                  onChange: function (event) {
+                    var raw = event.target.value.trim()
+                    patchItem(rule.id, index, { max: raw === '' ? null : Number(raw) || 0 })
+                  },
+                }),
+              )
+            }
+            return h(
+              'div',
+              { key: rule.id + '-item-' + index, style: S.editRow },
+              h('span', { style: S.editLabel }, item.kind === 'keyword' ? '词' : item.kind === 'wordlist' ? '词表' : '任意'),
+              body,
+              h(
+                'button',
+                { style: S.dangerBtn, onClick: function () { removeItem(rule.id, index) } },
+                '×',
+              ),
+            )
+          })
+
+          return h(
+            'div',
+            { style: S.editBox },
+            h(
+              'div',
+              { style: S.editRow },
+              h('span', { style: S.editLabel }, t('rules_dir')),
+              pick('dir-in', t('rules_dir_include'), setting.direction !== 'exclude', function () {
+                patchSetting(rule.id, { direction: 'include' })
+              }),
+              pick('dir-out', t('rules_dir_exclude'), setting.direction === 'exclude', function () {
+                patchSetting(rule.id, { direction: 'exclude' })
+              }),
+              h('span', { style: S.editLabel }, t('rules_pos')),
+              pick('pos-all', t('rules_pos_all'), !setting.position || setting.position === 'sentence', function () {
+                patchSetting(rule.id, { position: 'sentence' })
+              }),
+              pick('pos-head', t('rules_pos_head'), setting.position === 'sentenceHead', function () {
+                patchSetting(rule.id, { position: 'sentenceHead' })
+              }),
+              pick('pos-tail', t('rules_pos_tail'), setting.position === 'sentenceTail', function () {
+                patchSetting(rule.id, { position: 'sentenceTail' })
+              }),
+              pick('pos-bound', t('rules_pos_boundary'), setting.position === 'boundary', function () {
+                patchSetting(rule.id, { position: 'boundary' })
+              }),
+            ),
+            rows,
+            h(
+              'div',
+              { style: S.editRow },
+              h('button', { style: S.miniBtn, onClick: function () { addItem(rule.id, 'keyword') } }, t('rules_add_keyword')),
+              h('button', { style: S.miniBtn, onClick: function () { addItem(rule.id, 'wordlist') } }, t('rules_add_wordlist')),
+              h('button', { style: S.miniBtn, onClick: function () { addItem(rule.id, 'wildcard') } }, t('rules_add_wildcard')),
+            ),
+            h(
+              'div',
+              { style: S.editRow },
+              h('button', { style: S.btnPrimary, onClick: stageRule }, t('rules_stage')),
+              h('button', { style: S.btn, onClick: cancelEdit }, t('rules_cancel')),
+            ),
+          )
+        }
+
+        function resetAll() {
+          if (typeof window !== 'undefined' && window.confirm && !window.confirm(t('rules_reset_confirm'))) return
+          setBusy(true)
+          setNotice('')
+          fetch(API_RULES, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ reset: true }),
+          })
+            .then(function (res) {
+              return res.json()
+            })
+            .then(function (body) {
+              setBusy(false)
+              if (!body.ok) throw new Error(body.error || 'reset failed')
+              setRules(body.rules || [])
+              setSaved(body.rules || [])
+              setEditingId(null)
+              setBackup(null)
+              setNotice(t('rules_reset_done'))
+            })
+            .catch(function (err) {
+              setBusy(false)
+              setNotice(fill(t('rules_save_failed'), 'msg', String(err && err.message ? err.message : err)))
             })
         }
 
@@ -1315,6 +1693,7 @@ window.__ModuleLoader__.load({
             else if (token.kind === 'gap') parts.push(h('span', { key: key, style: S.chipGap }, token.text))
             else parts.push(h('span', { key: key, style: S.arrow }, token.text))
           })
+          var editing = editingId === rule.id
           return h(
             'div',
             { key: rule.id, style: S.ruleCard },
@@ -1327,9 +1706,23 @@ window.__ModuleLoader__.load({
               h('code', { style: S.ruleId }, rule.id),
               rule.rate ? h('span', { style: S.ruleRate }, rateText(rule.rate)) : null,
               rule.native ? h('span', { style: S.ruleRate }, t('rules_native')) : null,
+              rule.native
+                ? null
+                : h(
+                    'button',
+                    {
+                      style: Object.assign({}, S.miniBtn, { marginLeft: 'auto' }),
+                      onClick: function () {
+                        if (editing) cancelEdit()
+                        else openEdit(rule)
+                      },
+                    },
+                    editing ? t('rules_close') : t('rules_edit'),
+                  ),
             ),
             h('div', { style: S.chain }, parts),
             rule.hint ? h('p', { style: S.ruleHint }, rule.hint) : null,
+            editing ? renderEditor(rule) : null,
           )
         })
 
@@ -1351,10 +1744,23 @@ window.__ModuleLoader__.load({
             h('h2', { style: S.title }, t('rules_title')),
             h('p', { style: S.sub }, t('rules_intro')),
             h('p', { style: status === 'failed' ? S.err : S.ok }, headText),
-            h('p', { style: S.ruleHint }, t('rules_readonly')),
+            notice ? h('p', { style: S.ruleHint }, notice) : null,
           ),
           status === 'ready' ? probeBox : null,
           status === 'ready' ? list : null,
+          status === 'ready'
+            ? h(
+                'div',
+                { style: S.footer },
+                h(
+                  'button',
+                  { style: S.btnPrimary, onClick: saveAll, disabled: busy || !dirty },
+                  busy ? t('rules_saving') : t('rules_save'),
+                ),
+                h('button', { style: S.btn, onClick: resetAll, disabled: busy }, t('rules_reset')),
+                h('span', { style: S.ruleRate }, dirty ? t('rules_dirty') : t('rules_clean')),
+              )
+            : null,
         )
       }
     }

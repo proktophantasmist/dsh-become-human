@@ -189,7 +189,8 @@
 
 ## 八、规则系统当前进度
 
-- **已做**：`lib/rule-model.js`（21 条默认规则 + `validateRule(s)`）、`lib/rule-engine.js`（`splitSentences` / `compileRules` / `evaluateRuleTable`）、配置里存 `rules`、`/rules` 与 `/rules/try` 两个接口、`client.js` 的「规则」标签页（只读积木链 + 试跑条）。
+- **已做**：`lib/rule-model.js`（21 条默认规则 + `validateRule(s)`）、`lib/rule-engine.js`（`splitSentences` / `compileRules` / `evaluateRuleTable`）、配置里存 `rules`、`/rules` 与 `/rules/try` 两个接口、`client.js` 的「规则」标签页（积木链 + 试跑条 + 逐条编辑 + 保存 + 恢复默认）。
+- **编辑能改什么**：方向（包含 / 不包含）、位置（全句 / 句首 / 句尾 / 边界）、积木的增删改（关键词、词表、任意字），「暂存」只关这一条的菜单，「保存」才写配置。
 - **对拍**：新引擎与旧引擎在 `.temp/parity.mjs` 的 29 例文本上命中 id 完全一致，`particle-short` / `punct-short` 两条整段级规则不参与比对。
-- **没做**：判定还挂在旧引擎上（`evaluate()` 没切）；规则页不能编辑、不能新增删除、没有页脚保存与恢复默认；`rate.minCount/maxCount` 建了模型但界面上还没出；提示词分块生成没做；`banned[...]` 占位符在界面上没露出来。
-- **下一步**：编辑菜单（关闭 / 暂存）→ 保存与恢复默认 → 正则脚注 → 最后才把判定切到新引擎。
+- **没做**：判定还挂在旧引擎上（`evaluate()` 没切）；规则标题和频率还改不了；不能新增或删除整条规则；复合规则（且 / 或）在界面上只读；`banned[...]` 占位符在界面上没露出来；提示词分块生成没做。
+- **下一步**：把判定切到新引擎（切之前先补几条对拍样例）→ 规则标题与频率可改 → 新增／删除整条 → 正则脚注 → 提示词分块。
