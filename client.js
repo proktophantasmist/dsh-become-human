@@ -153,9 +153,11 @@ window.__ModuleLoader__.load({
       rules_rate_none: '不设',
       rules_rate_by_percent: '按百分比',
       rules_rate_by_count: '按次数',
-      rules_name: '名字',
+      rules_tag: '标签',
       rules_sev: '档位',
-      rules_wrap: '包一层',
+      rules_wrap: '添加逻辑块',
+      rules_hint_label: '说明',
+      rules_hint_placeholder: '卡片底下那句小字，留空就不显示',
       rules_item_keyword: '关键词',
       rules_item_wordlist: '词表',
       rules_item_wildcard: '通配符',
@@ -172,14 +174,14 @@ window.__ModuleLoader__.load({
       rules_more: '等 {n} 个',
       rules_edit: '编辑',
       rules_close: '关闭',
-      rules_dir: '方向',
+      rules_dir: '判定逻辑',
       rules_pos: '位置',
       rules_pos_all: '全句',
       rules_add_keyword: '+ 关键词',
       rules_add_wordlist: '+ 词表',
       rules_add_wildcard: '+ 任意字',
       rules_stage: '暂存',
-      rules_cancel: '撤销这条',
+      rules_cancel: '撤销修改',
       rules_staged: '这条先放着，点下面保存才真生效。',
       rules_saved: '存好了，用掉 {ms}ms。下一轮就按新的判。',
       rules_save_failed: '存不进：{msg}',
@@ -188,8 +190,29 @@ window.__ModuleLoader__.load({
       rules_dirty: '有没保存的修改',
       rules_clean: '和磁盘上一致',
       rules_reset: '恢复默认',
-      rules_reset_confirm: '整张表回到出厂那 21 条？改过的就没了。',
+      rules_reset_confirm: '整张表回到出厂那 23 条？改过的就没了。',
       rules_reset_done: '已经回到出厂那一份。',
+      rules_modal_edit: '编辑规则',
+      rules_modal_new: '新建规则',
+      rules_desc_pos_head: '句首',
+      rules_desc_pos_tail: '句尾',
+      rules_desc_pos_boundary: '边界',
+      rules_desc_include: '包含',
+      rules_desc_exclude: '不包含',
+      rules_desc_wordlist: '「{first}」等 {n} 个词',
+      rules_desc_wildcard_any: '任意字',
+      rules_desc_wildcard_range: '任意 {a}~{b} 个字',
+      rules_desc_wildcard_fixed: '任意 {a} 个字',
+      rules_desc_join_and: '且',
+      rules_desc_join_or: '或',
+      rules_desc_rate_none: '命中就报',
+      rules_desc_rate_all: '每一句都要命中',
+      rules_desc_rate_zero: '一句都不许命中',
+      rules_desc_rate_percent: '命中 {a}%~{b}% 的句子',
+      rules_desc_rate_count_min: '整篇至少命中 {a} 句',
+      rules_desc_rate_count: '整篇命中 {a}~{b} 句',
+      rules_desc_sev_red: '判红',
+      rules_desc_sev_yellow: '判黄',
       rules_compound: '这条是复合规则（且 / 或），先在界面外改，界面只认单条。',
     }
 
@@ -310,9 +333,11 @@ window.__ModuleLoader__.load({
       rules_rate_none: 'none',
       rules_rate_by_percent: 'by percent',
       rules_rate_by_count: 'by count',
-      rules_name: 'name',
+      rules_tag: 'tag',
       rules_sev: 'level',
-      rules_wrap: 'wrap',
+      rules_wrap: 'add logic block',
+      rules_hint_label: 'note',
+      rules_hint_placeholder: 'The one-line note under the card. Leave empty to hide it.',
       rules_item_keyword: 'keyword',
       rules_item_wordlist: 'word list',
       rules_item_wildcard: 'wildcard',
@@ -329,14 +354,14 @@ window.__ModuleLoader__.load({
       rules_more: '+{n} more',
       rules_edit: 'Edit',
       rules_close: 'Close',
-      rules_dir: 'Direction',
+      rules_dir: 'Matching logic',
       rules_pos: 'Position',
       rules_pos_all: 'anywhere',
       rules_add_keyword: '+ keyword',
       rules_add_wordlist: '+ word list',
       rules_add_wildcard: '+ any chars',
       rules_stage: 'Stage',
-      rules_cancel: 'Discard these',
+      rules_cancel: 'Discard changes',
       rules_staged: 'Kept here. Nothing changes until you hit save below.',
       rules_saved: 'Saved in {ms}ms. Next turn uses it.',
       rules_save_failed: 'Cannot save: {msg}',
@@ -347,6 +372,27 @@ window.__ModuleLoader__.load({
       rules_reset: 'Restore defaults',
       rules_reset_confirm: 'Reset the whole table to the shipped 21 rules? Your edits go away.',
       rules_reset_done: 'Back to the shipped table.',
+      rules_modal_edit: 'Edit rule',
+      rules_modal_new: 'New rule',
+      rules_desc_pos_head: 'at start',
+      rules_desc_pos_tail: 'at end',
+      rules_desc_pos_boundary: 'at boundary',
+      rules_desc_include: 'contains',
+      rules_desc_exclude: 'does not contain',
+      rules_desc_wordlist: '"{first}" and {n} more',
+      rules_desc_wildcard_any: 'any chars',
+      rules_desc_wildcard_range: 'any {a}~{b} chars',
+      rules_desc_wildcard_fixed: 'any {a} chars',
+      rules_desc_join_and: 'and',
+      rules_desc_join_or: 'or',
+      rules_desc_rate_none: 'fires on any hit',
+      rules_desc_rate_all: 'must hit every sentence',
+      rules_desc_rate_zero: 'must hit no sentence',
+      rules_desc_rate_percent: 'hits {a}%~{b}% of sentences',
+      rules_desc_rate_count_min: 'hits at least {a} sentences',
+      rules_desc_rate_count: 'hits {a}~{b} sentences',
+      rules_desc_sev_red: 'red',
+      rules_desc_sev_yellow: 'yellow',
       rules_compound: 'Composite rule (and/or). Edit it outside the UI for now; the panel only handles single terms.',
     }
 
@@ -362,6 +408,33 @@ window.__ModuleLoader__.load({
         gap: 10,
       },
       title: { margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--dsw-alias-label-primary)' },
+      modalMask: {
+        position: 'fixed',
+        inset: 0,
+        background: 'rgba(15, 18, 24, 0.42)',
+        display: 'flex',
+        alignItems: 'flex-start',
+        justifyContent: 'center',
+        padding: '5vh 16px',
+        zIndex: 1000,
+        overflow: 'auto',
+      },
+      modalBox: {
+        width: '100%',
+        maxWidth: 780,
+        maxHeight: '88vh',
+        overflow: 'auto',
+        border: '1px solid var(--dsw-alias-border-l3)',
+        borderRadius: 'var(--dsw-radius-lg)',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        boxShadow: '0 24px 64px rgba(0, 0, 0, 0.28)',
+        padding: 16,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 10,
+      },
+      modalHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+      ruleDesc: { margin: 0, fontSize: 12, lineHeight: 1.6, color: 'var(--dsw-alias-label-secondary)' },
       sub: { margin: 0, fontSize: 12, lineHeight: 1.6, color: 'var(--dsw-alias-label-tertiary)' },
       meta: { margin: 0, fontSize: 11.5, color: 'var(--dsw-alias-label-tertiary)', wordBreak: 'break-all' },
       editor: {
@@ -1350,20 +1423,68 @@ window.__ModuleLoader__.load({
 
       function rateText(rate) {
         if (!rate) return ''
-        var pct = function (value) {
-          return Math.round(value * 100) + '%'
-        }
-        if (rate.minFraction != null || rate.maxFraction != null) {
-          var low = rate.minFraction == null ? 0 : rate.minFraction
-          var high = rate.maxFraction == null ? 1 : rate.maxFraction
-          return fill(fill(t('rules_rate_percent'), 'a', pct(low)), 'b', pct(high))
-        }
-        if (rate.minCount != null || rate.maxCount != null) {
-          var from = rate.minCount == null ? 0 : rate.minCount
-          var to = rate.maxCount == null ? '∞' : rate.maxCount
+        if (rate.kind === 'count') {
+          var from = rate.min == null ? 0 : rate.min
+          var to = rate.max == null ? '∞' : rate.max
           return fill(fill(t('rules_rate_count'), 'a', from), 'b', to)
         }
+        var low = rate.min == null ? 0 : rate.min
+        var high = rate.max == null ? 100 : rate.max
+        return fill(fill(t('rules_rate_percent'), 'a', low), 'b', high)
+      }
+
+      function describeItem(item) {
+        if (!item) return ''
+        if (item.kind === 'keyword') return '「' + item.text + '」'
+        if (item.kind === 'wordlist') {
+          var words = Array.isArray(item.words) ? item.words : []
+          var first = words[0] || ''
+          return fill(fill(t('rules_desc_wordlist'), 'first', first), 'n', words.length)
+        }
+        if (item.kind === 'wildcard') {
+          if (item.max == null) return t('rules_desc_wildcard_any')
+          if (item.max === item.min) return fill(t('rules_desc_wildcard_fixed'), 'a', item.min)
+          return fill(fill(t('rules_desc_wildcard_range'), 'a', item.min), 'b', item.max)
+        }
         return ''
+      }
+
+      function describeNode(node) {
+        if (!node) return ''
+        if (node.type === 'and' || node.type === 'or') {
+          var join = node.type === 'and' ? t('rules_desc_join_and') : t('rules_desc_join_or')
+          return '(' + (node.children || []).map(describeNode).join(' ' + join + ' ') + ')'
+        }
+        var setting = node.setting || {}
+        var dir = setting.direction === 'exclude' ? t('rules_desc_exclude') : t('rules_desc_include')
+        var pos = ''
+        if (setting.position === 'sentenceHead') pos = t('rules_desc_pos_head') + ' '
+        else if (setting.position === 'sentenceTail') pos = t('rules_desc_pos_tail') + ' '
+        else if (setting.position === 'boundary') pos = t('rules_desc_pos_boundary') + ' '
+        var items = (setting.items || []).map(describeItem).join('')
+        return pos + dir + ' ' + items
+      }
+
+      function describeRate(rate) {
+        if (!rate) return t('rules_desc_rate_none')
+        if (rate.kind === 'count') {
+          var min = rate.min == null ? 0 : rate.min
+          var max = rate.max == null ? null : rate.max
+          if (min === 0 && max === 0) return t('rules_desc_rate_zero')
+          if (max == null) return fill(t('rules_desc_rate_count_min'), 'a', min)
+          return fill(fill(t('rules_desc_rate_count'), 'a', min), 'b', max)
+        }
+        var lo = rate.min == null ? 0 : rate.min
+        var hi = rate.max == null ? 100 : rate.max
+        if (lo === 100 && hi === 100) return t('rules_desc_rate_all')
+        return fill(fill(t('rules_desc_rate_percent'), 'a', lo), 'b', hi)
+      }
+
+      function describeRule(rule) {
+        if (!rule) return ''
+        var sev = rule.severity === 'red' ? t('rules_desc_sev_red') : t('rules_desc_sev_yellow')
+        if (rule.native) return t('rules_native') + ' · ' + sev
+        return describeNode(rule.expr) + ' · ' + describeRate(rule.rate) + ' · ' + sev
       }
 
       return function RulesPanel() {
@@ -1574,11 +1695,9 @@ window.__ModuleLoader__.load({
 
         function addRule() {
           var id = 'custom-' + Date.now().toString(36)
-          var name = t('rules_new_name')
+          var tag = t('rules_new_name')
           setRules(
-            rules.concat([
-              { id: id, name: name, label: name, severity: 'yellow', hint: '', rate: null, expr: blankTerm() },
-            ]),
+            rules.concat([{ id: id, tag: tag, severity: 'yellow', hint: '', rate: null, expr: blankTerm() }]),
           )
           setEditingId(id)
           setBackup(null)
@@ -1896,12 +2015,12 @@ window.__ModuleLoader__.load({
           var head = h(
             'div',
             { style: S.editRow },
-            h('span', { style: S.editLabel }, t('rules_name')),
+            h('span', { style: S.editLabel }, t('rules_tag')),
             h('input', {
               style: Object.assign({}, S.smallInput, { minWidth: 160 }),
-              value: rule.name || '',
+              value: rule.tag || '',
               onChange: function (event) {
-                patchRule(rule.id, { name: event.target.value, label: event.target.value })
+                patchRule(rule.id, { tag: event.target.value })
               },
             }),
             h('span', { style: S.editLabel }, t('rules_sev')),
@@ -1918,6 +2037,20 @@ window.__ModuleLoader__.load({
             ),
           )
 
+          var hintRow = h(
+            'div',
+            { style: S.editRow },
+            h('span', { style: S.editLabel }, t('rules_hint_label')),
+            h('input', {
+              style: Object.assign({}, S.smallInput, { flex: 1, minWidth: 220 }),
+              value: rule.hint || '',
+              placeholder: t('rules_hint_placeholder'),
+              onChange: function (event) {
+                patchRule(rule.id, { hint: event.target.value })
+              },
+            }),
+          )
+
           var wrapRow = h(
             'div',
             { style: S.editRow },
@@ -1930,6 +2063,7 @@ window.__ModuleLoader__.load({
             'div',
             { style: S.editBox },
             head,
+            hintRow,
             rateBox,
             renderNode(rule.expr, []),
             wrapRow,
@@ -1994,7 +2128,6 @@ window.__ModuleLoader__.load({
             else if (token.kind === 'gap') parts.push(h('span', { key: key, style: S.chipGap }, token.text))
             else parts.push(h('span', { key: key, style: S.arrow }, token.text))
           })
-          var editing = editingId === rule.id
           return h(
             'div',
             { key: rule.id, style: S.ruleCard },
@@ -2003,27 +2136,24 @@ window.__ModuleLoader__.load({
               { style: S.ruleHead },
               h('span', { style: rule.severity === 'red' ? S.sevRed : S.sevYellow },
                 rule.severity === 'red' ? t('rules_sev_red') : t('rules_sev_yellow')),
-              h('span', { style: S.ruleName }, rule.label || rule.name || rule.id),
+              h('span', { style: S.ruleName }, rule.tag || rule.name || rule.id),
               h('code', { style: S.ruleId }, rule.id),
-              rule.rate ? h('span', { style: S.ruleRate }, rateText(rule.rate)) : null,
-              rule.native ? h('span', { style: S.ruleRate }, t('rules_native')) : null,
               rule.native
-                ? null
+                ? h('span', { style: Object.assign({}, S.ruleRate, { marginLeft: 'auto' }) }, t('rules_native'))
                 : h(
                     'button',
                     {
                       style: Object.assign({}, S.miniBtn, { marginLeft: 'auto' }),
                       onClick: function () {
-                        if (editing) cancelEdit()
-                        else openEdit(rule)
+                        openEdit(rule)
                       },
                     },
-                    editing ? t('rules_close') : t('rules_edit'),
+                    t('rules_edit'),
                   ),
             ),
             h('div', { style: S.chain }, parts),
+            h('p', { style: S.ruleDesc }, describeRule(rule)),
             rule.hint ? h('p', { style: S.ruleHint }, rule.hint) : null,
-            editing ? renderEditor(rule) : null,
           )
         })
 
@@ -2058,6 +2188,28 @@ window.__ModuleLoader__.load({
           ),
           status === 'ready' ? probeBox : null,
           status === 'ready' ? list : null,
+          status === 'ready' && editingId && findRule(editingId)
+            ? h(
+                'div',
+                {
+                  style: S.modalMask,
+                  onClick: function (event) {
+                    if (event.target === event.currentTarget) stageRule()
+                  },
+                },
+                h(
+                  'div',
+                  { style: S.modalBox },
+                  h(
+                    'div',
+                    { style: S.modalHead },
+                    h('h3', { style: S.title }, backup ? t('rules_modal_edit') : t('rules_modal_new')),
+                    h('button', { style: S.miniBtn, onClick: stageRule, title: t('rules_stage') }, '×'),
+                  ),
+                  renderEditor(findRule(editingId)),
+                ),
+              )
+            : null,
           status === 'ready'
             ? h(
                 'div',
