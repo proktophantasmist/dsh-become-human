@@ -221,6 +221,8 @@ window.__ModuleLoader__.load({
       rules_preview_title: '提示词预览',
       rules_preview_hint: '同一个标签的规则拼在一起，整段复制去替换提示词里的规则区。',
       rules_preview_failed: '生成不了：{msg}',
+      rules_exclude: '排除词',
+      rules_exclude_hint: '句子里有这些词就放过，用、隔开',
       rules_apply: '写入两份提示词',
       rules_applied: '写好了：{names}',
       rules_apply_failed: '写不进去：{msg}',
@@ -410,6 +412,8 @@ window.__ModuleLoader__.load({
       rules_preview_title: 'Prompt preview',
       rules_preview_hint: 'Rules sharing a tag are grouped together. Copy the block into the prompt rule section.',
       rules_preview_failed: 'Cannot generate: {msg}',
+      rules_exclude: 'Exclude words',
+      rules_exclude_hint: 'Skip a sentence containing any of these; separate with 、',
       rules_apply: 'Write into both prompts',
       rules_applied: 'Written: {names}',
       rules_apply_failed: 'Cannot write: {msg}',
@@ -2147,11 +2151,35 @@ window.__ModuleLoader__.load({
             h('button', { style: S.miniBtn, onClick: function () { wrapTop(rule.id, 'or') } }, '+ ' + t('rules_or')),
           )
 
+          var excludeRow = h(
+            'div',
+            { style: S.editRow },
+            h('span', { style: S.editLabel }, t('rules_exclude')),
+            h('input', {
+              style: Object.assign({}, S.smallInput, { minWidth: 260 }),
+              placeholder: t('rules_exclude_hint'),
+              value: (rule.exclude || []).join('、'),
+              onChange: function (event) {
+                patchRule(rule.id, {
+                  exclude: event.target.value
+                    .split('、')
+                    .map(function (word) {
+                      return word.trim()
+                    })
+                    .filter(function (word) {
+                      return word !== ''
+                    }),
+                })
+              },
+            }),
+          )
+
           return h(
             'div',
             { style: S.editBox },
             head,
             h('p', { style: S.ruleHint }, t('rules_sev_help')),
+            excludeRow,
             hintRow,
             rateBox,
             renderNode(rule.expr, []),

@@ -215,3 +215,11 @@
 - 锚点：`lib/thoughtflow.md` 包住禁用词清单，起于「在正式输出前，仔细检查有无下列情况」那句之后、止于「内容一旦包括以上说法和关键词」之前。用户手改文件时锚点不要删。
 - 校验：`POST /api/dsh-sansan-humanize/rules/check`（`handleRuleCheck`）复用 `validateRules`，前端 `stageRule()` 先调它，`ok:false` 就不关弹窗、把错误挂在顶部。
 - 红黄说明：编辑框 `head` 下面那句 `rules_sev_help`。
+
+## 九、排除词（0.12.0）
+
+- 规则对象多一个 `exclude: string[]`，跟 `expr` 并列，不进关键词设置。
+- 判定：句子命中 `expr` 之后，再看这句话里有没有排除词，有就整句放过（`lib/rule-engine.js` 的 `evaluateRuleTable`）。
+- 校验：`validateRules` 只认字符串数组，空项报错。
+- `i-take` 与 `bie-short` 从原生正则转成数据规则：`i-take` 是 `or(我接, 我不接)` 加 16 个排除字；`bie-short` 是 `sentenceHead` 加 `别` + 任意 1~2 字，排除 18 个词。
+- 已知精度：排除按整句判，`别急，别人都走了` 会漏；`别堆在那儿` 旧正则漏、新规则能抓。
