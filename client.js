@@ -150,6 +150,7 @@ window.__ModuleLoader__.load({
       rules_rate_percent: '命中 {a}%~{b}% 的句子',
       rules_rate_count: '命中 {a}~{b} 句',
       rules_rate: '频率',
+      rules_rate_none: '不设',
       rules_rate_by_percent: '按百分比',
       rules_rate_by_count: '按次数',
       rules_name: '名字',
@@ -165,6 +166,8 @@ window.__ModuleLoader__.load({
       rules_to_and: '改成「且」',
       rules_to_or: '改成「或」',
       rules_new: '+ 新建规则',
+      rules_delete_rule: '删掉这条',
+      rules_delete_confirm: '这一条要删掉吗？保存之后它就没了。',
       rules_new_name: '新规则',
       rules_more: '等 {n} 个',
       rules_edit: '编辑',
@@ -304,6 +307,7 @@ window.__ModuleLoader__.load({
       rules_rate_percent: 'fires on {a}%~{b}% of sentences',
       rules_rate_count: 'fires {a}~{b} times',
       rules_rate: 'rate',
+      rules_rate_none: 'none',
       rules_rate_by_percent: 'by percent',
       rules_rate_by_count: 'by count',
       rules_name: 'name',
@@ -319,6 +323,8 @@ window.__ModuleLoader__.load({
       rules_to_and: 'switch to and',
       rules_to_or: 'switch to or',
       rules_new: '+ new rule',
+      rules_delete_rule: 'delete this rule',
+      rules_delete_confirm: 'Delete this rule? Once saved it is gone.',
       rules_new_name: 'new rule',
       rules_more: '+{n} more',
       rules_edit: 'Edit',
@@ -1322,7 +1328,7 @@ window.__ModuleLoader__.load({
           var setting = expr.setting || {}
           var tokens = []
           if (setting.direction === 'exclude') tokens.push({ kind: 'gap', text: t('rules_dir_exclude') })
-          if (setting.position && setting.position !== 'sentence') {
+          if (setting.position && setting.position !== 'anywhere') {
             tokens.push({ kind: 'gap', text: posLabel(setting.position) })
           }
           var items = setting.items || []
@@ -1579,6 +1585,19 @@ window.__ModuleLoader__.load({
           setNotice('')
         }
 
+        function removeRule(id) {
+          if (typeof window !== 'undefined' && window.confirm && !window.confirm(t('rules_delete_confirm'))) return
+          setRules(
+            rules.filter(function (item) {
+              return item.id !== id
+            }),
+          )
+          if (editingId === id) {
+            setEditingId(null)
+            setBackup(null)
+          }
+        }
+
         function openEdit(rule) {
           setEditingId(rule.id)
           setBackup(JSON.parse(JSON.stringify(rule)))
@@ -1656,12 +1675,26 @@ window.__ModuleLoader__.load({
             })
         }
 
+        /** 一个下拉框，选项全收在里头，不摊在页面上。 */
+        function selectBox(key, value, options, onChange) {
+          return h(
+            'select',
+            {
+              key: key,
+              style: Object.assign({}, S.smallInput, { minWidth: 110 }),
+              value: value,
+              onChange: function (event) {
+                onChange(event.target.value)
+              },
+            },
+            options.map(function (opt) {
+              return h('option', { key: opt.value, value: opt.value }, opt.label)
+            }),
+          )
+        }
+
         /** 编辑一张规则：名字、档位、频率、表达式树，全在这一块里改。 */
         function renderEditor(rule) {
-          var pick = function (key, label, active, onClick) {
-            return h('button', { key: key, style: active ? S.tagActive : S.tagBtn, onClick: onClick }, label)
-          }
-
           function renderTerm(node, path) {
             var setting = node.setting || {}
             var items = setting.items || []
@@ -1744,25 +1777,31 @@ window.__ModuleLoader__.load({
                 'div',
                 { style: S.editRow },
                 h('span', { style: S.editLabel }, t('rules_dir')),
-                pick('in', t('rules_dir_include'), setting.direction !== 'exclude', function () {
-                  patchTermAt(rule.id, path, { direction: 'include' })
-                }),
-                pick('out', t('rules_dir_exclude'), setting.direction === 'exclude', function () {
-                  patchTermAt(rule.id, path, { direction: 'exclude' })
-                }),
+                selectBox(
+                  'dir',
+                  setting.direction === 'exclude' ? 'exclude' : 'include',
+                  [
+                    { value: 'include', label: t('rules_dir_include') },
+                    { value: 'exclude', label: t('rules_dir_exclude') },
+                  ],
+                  function (value) {
+                    patchTermAt(rule.id, path, { direction: value })
+                  },
+                ),
                 h('span', { style: S.editLabel }, t('rules_pos')),
-                pick('p0', t('rules_pos_all'), !setting.position || setting.position === 'sentence', function () {
-                  patchTermAt(rule.id, path, { position: 'sentence' })
-                }),
-                pick('p1', t('rules_pos_head'), setting.position === 'sentenceHead', function () {
-                  patchTermAt(rule.id, path, { position: 'sentenceHead' })
-                }),
-                pick('p2', t('rules_pos_tail'), setting.position === 'sentenceTail', function () {
-                  patchTermAt(rule.id, path, { position: 'sentenceTail' })
-                }),
-                pick('p3', t('rules_pos_boundary'), setting.position === 'boundary', function () {
-                  patchTermAt(rule.id, path, { position: 'boundary' })
-                }),
+                selectBox(
+                  'pos',
+                  setting.position || 'anywhere',
+                  [
+                    { value: 'anywhere', label: t('rules_pos_all') },
+                    { value: 'sentenceHead', label: t('rules_pos_head') },
+                    { value: 'sentenceTail', label: t('rules_pos_tail') },
+                    { value: 'boundary', label: t('rules_pos_boundary') },
+                  ],
+                  function (value) {
+                    patchTermAt(rule.id, path, { position: value })
+                  },
+                ),
               ),
               rows,
               h(
@@ -1803,57 +1842,72 @@ window.__ModuleLoader__.load({
           }
 
           var rate = rule.rate || {}
-          var rateMode = rate.minCount != null || rate.maxCount != null ? 'count' : 'percent'
+          var rateMode =
+            rule.rate == null ? 'none' : rate.minCount != null || rate.maxCount != null ? 'count' : 'percent'
+          var minValue =
+            rateMode === 'count'
+              ? rate.minCount == null
+                ? ''
+                : rate.minCount
+              : rate.minFraction == null
+                ? ''
+                : Math.round(rate.minFraction * 100)
+          var maxValue =
+            rateMode === 'count'
+              ? rate.maxCount == null
+                ? ''
+                : rate.maxCount
+              : rate.maxFraction == null
+                ? ''
+                : Math.round(rate.maxFraction * 100)
           var rateBox = h(
             'div',
             { style: S.editRow },
             h('span', { style: S.editLabel }, t('rules_rate')),
-            pick('r0', t('rules_rate_by_percent'), rateMode === 'percent', function () {
-              if (rateMode !== 'percent') patchRule(rule.id, { rate: { minFraction: null, maxFraction: null } })
-            }),
-            pick('r1', t('rules_rate_by_count'), rateMode === 'count', function () {
-              if (rateMode !== 'count') patchRule(rule.id, { rate: { minCount: null, maxCount: null } })
-            }),
-            h('input', {
-              type: 'number',
-              min: 0,
-              style: Object.assign({}, S.smallInput, { width: 64 }),
-              value:
-                rateMode === 'count'
-                  ? rate.minCount == null
-                    ? ''
-                    : rate.minCount
-                  : rate.minFraction == null
-                    ? ''
-                    : Math.round(rate.minFraction * 100),
-              onChange: function (event) {
-                var raw = event.target.value.trim()
-                var value = raw === '' ? null : Number(raw)
-                if (rateMode === 'count') patchRule(rule.id, { rate: Object.assign({}, rate, { minCount: value }) })
-                else patchRule(rule.id, { rate: Object.assign({}, rate, { minFraction: value == null ? null : value / 100 }) })
+            selectBox(
+              'rate',
+              rateMode,
+              [
+                { value: 'none', label: t('rules_rate_none') },
+                { value: 'percent', label: t('rules_rate_by_percent') },
+                { value: 'count', label: t('rules_rate_by_count') },
+              ],
+              function (value) {
+                if (value === 'none') patchRule(rule.id, { rate: null })
+                else if (value === 'percent') patchRule(rule.id, { rate: { minFraction: null, maxFraction: null } })
+                else patchRule(rule.id, { rate: { minCount: null, maxCount: null } })
               },
-            }),
-            h('span', { style: S.editLabel }, '~'),
-            h('input', {
-              type: 'number',
-              min: 0,
-              style: Object.assign({}, S.smallInput, { width: 64 }),
-              value:
-                rateMode === 'count'
-                  ? rate.maxCount == null
-                    ? ''
-                    : rate.maxCount
-                  : rate.maxFraction == null
-                    ? ''
-                    : Math.round(rate.maxFraction * 100),
-              placeholder: '∞',
-              onChange: function (event) {
-                var raw = event.target.value.trim()
-                var value = raw === '' ? null : Number(raw)
-                if (rateMode === 'count') patchRule(rule.id, { rate: Object.assign({}, rate, { maxCount: value }) })
-                else patchRule(rule.id, { rate: Object.assign({}, rate, { maxFraction: value == null ? null : value / 100 }) })
-              },
-            }),
+            ),
+            rateMode === 'none'
+              ? null
+              : h('input', {
+                  type: 'number',
+                  min: 0,
+                  style: Object.assign({}, S.smallInput, { width: 64 }),
+                  value: minValue,
+                  onChange: function (event) {
+                    var raw = event.target.value.trim()
+                    var value = raw === '' ? null : Number(raw)
+                    if (rateMode === 'count') patchRule(rule.id, { rate: Object.assign({}, rate, { minCount: value }) })
+                    else patchRule(rule.id, { rate: Object.assign({}, rate, { minFraction: value == null ? null : value / 100 }) })
+                  },
+                }),
+            rateMode === 'none' ? null : h('span', { style: S.editLabel }, '~'),
+            rateMode === 'none'
+              ? null
+              : h('input', {
+                  type: 'number',
+                  min: 0,
+                  style: Object.assign({}, S.smallInput, { width: 64 }),
+                  value: maxValue,
+                  placeholder: '∞',
+                  onChange: function (event) {
+                    var raw = event.target.value.trim()
+                    var value = raw === '' ? null : Number(raw)
+                    if (rateMode === 'count') patchRule(rule.id, { rate: Object.assign({}, rate, { maxCount: value }) })
+                    else patchRule(rule.id, { rate: Object.assign({}, rate, { maxFraction: value == null ? null : value / 100 }) })
+                  },
+                }),
           )
 
           var head = h(
@@ -1868,12 +1922,17 @@ window.__ModuleLoader__.load({
               },
             }),
             h('span', { style: S.editLabel }, t('rules_sev')),
-            pick('y', t('rules_sev_yellow'), rule.severity === 'yellow', function () {
-              patchRule(rule.id, { severity: 'yellow' })
-            }),
-            pick('r', t('rules_sev_red'), rule.severity === 'red', function () {
-              patchRule(rule.id, { severity: 'red' })
-            }),
+            selectBox(
+              'sev',
+              rule.severity === 'red' ? 'red' : 'yellow',
+              [
+                { value: 'yellow', label: t('rules_sev_yellow') },
+                { value: 'red', label: t('rules_sev_red') },
+              ],
+              function (value) {
+                patchRule(rule.id, { severity: value })
+              },
+            ),
           )
 
           var wrapRow = h(
@@ -1896,6 +1955,7 @@ window.__ModuleLoader__.load({
               { style: S.editRow },
               h('button', { style: S.btnPrimary, onClick: stageRule }, t('rules_stage')),
               h('button', { style: S.btn, onClick: cancelEdit }, t('rules_cancel')),
+              h('button', { style: S.dangerBtn, onClick: function () { removeRule(rule.id) } }, t('rules_delete_rule')),
             ),
           )
         }
