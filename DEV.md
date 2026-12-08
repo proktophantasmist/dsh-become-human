@@ -230,3 +230,10 @@
 - 点卡片打开 `itemEdit` 弹窗，草稿存在 `itemEdit.draft` 里，确定才 `patchItemAt` 落盘，关闭直接丢掉草稿。
 - 与或组标题行加 `（` `）` 括号显示，括号是视觉的，数据结构没变。
 - 卡片摘要：关键词显示文字、词表显示前三个词、通配符显示字数区间。
+
+### 10.1 规则块拖拽（0.13.1）
+
+- 层级：规则 → 关键词规则块（term）→ 关键词/词表/通配符。
+- `branch` 也 `draggable`，`dragRef` 带 `level: child`，`onDrop` 走 `moveChildAt`，同一层 children 里调序。
+- 括号是 and/or 组的视觉，组整块挪的时候括号跟着走，不能单独拆开。
+- `S.termCard` 给关键词规则块加边框，`S.moduleCard` 的边框加粗到 1.5px 并带阴影。

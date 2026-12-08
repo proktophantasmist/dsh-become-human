@@ -446,8 +446,9 @@ window.__ModuleLoader__.load({
           gap: '6px',
           padding: '6px 8px',
           borderRadius: '8px',
-          border: '1px solid rgba(255,255,255,0.16)',
-          background: 'rgba(255,255,255,0.06)',
+          border: '1.5px solid rgba(255,255,255,0.28)',
+          background: 'rgba(255,255,255,0.08)',
+          boxShadow: '0 1px 2px rgba(0,0,0,0.18)',
           cursor: 'grab',
           userSelect: 'none',
         },
@@ -762,6 +763,14 @@ window.__ModuleLoader__.load({
         paddingTop: 12,
         borderTop: '1px solid var(--dsw-alias-border-l3)',
         flexWrap: 'wrap',
+      },
+      termCard: {
+        marginTop: 6,
+        marginLeft: 8,
+        padding: '8px 10px',
+        border: '1.5px solid rgba(255,255,255,0.28)',
+        borderRadius: '10px',
+        background: 'rgba(255,255,255,0.05)',
       },
       groupBox: {
         marginTop: 6,
@@ -1951,6 +1960,18 @@ window.__ModuleLoader__.load({
           return item.min + '~' + item.max + ' 字'
         }
 
+        /** 把一个规则块挪到新位置，同一层里排序。 */
+        function moveChildAt(id, path, from, to) {
+          patchExpr(id, function (expr) {
+            return mapExpr(expr, path, function (node) {
+              var children = (node.children || []).slice()
+              var moved = children.splice(from, 1)[0]
+              children.splice(to, 0, moved)
+              return Object.assign({}, node, { children: children })
+            })
+          })
+        }
+
         /** 把一个模块挪到新位置，同组内排序。 */
         function moveItemAt(id, path, from, to) {
           patchExpr(id, function (expr) {
@@ -1988,7 +2009,7 @@ window.__ModuleLoader__.load({
                       })
                     },
                     onDragStart: function (event) {
-                      dragRef.current = { path: path, index: index }
+                      dragRef.current = { level: 'item', path: path, index: index }
                       try {
                         event.dataTransfer.setData('text/plain', String(index))
                       } catch (err) {}
@@ -2001,7 +2022,7 @@ window.__ModuleLoader__.load({
                       event.preventDefault()
                       var from = dragRef.current
                       dragRef.current = null
-                      if (!from || from.path.join('.') !== path.join('.')) return
+                      if (!from || from.level !== 'item' || from.path.join('.') !== path.join('.')) return
                       if (from.index === index) return
                       moveItemAt(rule.id, path, from.index, index)
                     },
@@ -2024,7 +2045,7 @@ window.__ModuleLoader__.load({
             )
             return h(
               'div',
-              { style: S.groupBox },
+              { style: S.termCard },
               h(
                 'div',
                 { style: S.editRow },
@@ -2076,7 +2097,29 @@ window.__ModuleLoader__.load({
               kids.push(
                 h(
                   'div',
-                  { key: 'br' + index, style: S.branch },
+                  {
+                    key: 'br' + index,
+                    style: S.branch,
+                    draggable: true,
+                    onDragStart: function (event) {
+                      dragRef.current = { level: 'child', path: path, index: index }
+                      try {
+                        event.dataTransfer.setData('text/plain', String(index))
+                      } catch (err) {}
+                    },
+                    onDragOver: function (event) {
+                      if (!dragRef.current || dragRef.current.level !== 'child') return
+                      event.preventDefault()
+                    },
+                    onDrop: function (event) {
+                      event.preventDefault()
+                      var from = dragRef.current
+                      dragRef.current = null
+                      if (!from || from.level !== 'child' || from.path.join('.') !== path.join('.')) return
+                      if (from.index === index) return
+                      moveChildAt(rule.id, path, from.index, index)
+                    },
+                  },
                   renderNode(child, path.concat([index])),
                   h('button', { style: S.dangerBtn, onClick: function () { dropBranchAt(rule.id, path, index) } }, '×'),
                 ),
