@@ -2157,6 +2157,9 @@ window.__ModuleLoader__.load({
           }
           var nextRule = Object.assign({}, rule, { expr: parsed.expr })
           replaceRule(rule.id, nextRule)
+          setEditingId(null)
+          setBackup(null)
+          setNotice(t('rules_staged'))
           fetch(API_RULES_CHECK, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
@@ -2168,15 +2171,9 @@ window.__ModuleLoader__.load({
             .then(function (data) {
               if (data && data.ok === false) {
                 setNotice(fill(t('rules_check_failed'), 'msg', (data.errors || []).join('；')))
-                return
               }
-              setEditingId(null)
-              setBackup(null)
-              setNotice(t('rules_staged'))
             })
-            .catch(function (err) {
-              setNotice(fill(t('rules_check_failed'), 'msg', String((err && err.message) || err)))
-            })
+            .catch(function () {})
         }
 
         function cancelEdit() {
@@ -2843,6 +2840,7 @@ window.__ModuleLoader__.load({
             'div',
             { style: S.editBox },
             head,
+            notice ? h('p', { style: S.ruleHint }, notice) : null,
             moreSettings,
             h('p', { style: S.ruleHint }, t('rules_workspace_hint')),
             h(
@@ -2998,7 +2996,7 @@ window.__ModuleLoader__.load({
                     'div',
                     { style: S.modalHead },
                     h('h3', { style: S.title }, backup ? t('rules_modal_edit') : t('rules_modal_new')),
-                    h('button', { style: S.miniBtn, onClick: stageRule, title: t('rules_stage') }, '×'),
+                    h('button', { style: S.miniBtn, onClick: cancelEdit, title: t('rules_close') }, '×'),
                   ),
                   renderEditor(findRule(editingId)),
                 ),
