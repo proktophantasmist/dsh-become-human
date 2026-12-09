@@ -218,6 +218,7 @@ window.__ModuleLoader__.load({
       rules_desc_include: '包含',
       rules_desc_exclude: '不包含',
       rules_desc_wordlist: '「{first}」等 {n} 个词',
+      rules_desc_wordlist_rest: ' 等 {n} 个词',
       rules_desc_wildcard_any: '任意字',
       rules_desc_wildcard_range: '任意 {a}~{b} 个字',
       rules_desc_wildcard_fixed: '任意 {a} 个字',
@@ -446,6 +447,7 @@ window.__ModuleLoader__.load({
       rules_desc_include: 'contains',
       rules_desc_exclude: 'does not contain',
       rules_desc_wordlist: '"{first}" and {n} more',
+      rules_desc_wordlist_rest: ' and {n} more',
       rules_desc_wildcard_any: 'any chars',
       rules_desc_wildcard_range: 'any {a}~{b} chars',
       rules_desc_wildcard_fixed: 'any {a} chars',
@@ -1903,11 +1905,18 @@ window.__ModuleLoader__.load({
         return fill(fill(t('rules_rate_percent'), 'a', low), 'b', high)
       }
 
-      function describeItem(item) {
+      function describeItem(item, listSome) {
         if (!item) return ''
         if (item.kind === 'keyword') return '「' + item.text + '」'
         if (item.kind === 'wordlist') {
           var words = Array.isArray(item.words) ? item.words : []
+          if (listSome && words.length) {
+            var head = words
+              .slice(0, 3)
+              .map(function (word) { return '「' + word + '」' })
+              .join('')
+            return words.length > 3 ? head + fill(t('rules_desc_wordlist_rest'), 'n', words.length) : head
+          }
           var first = words[0] || ''
           return fill(fill(t('rules_desc_wordlist'), 'first', first), 'n', words.length)
         }
@@ -1931,7 +1940,9 @@ window.__ModuleLoader__.load({
         if (setting.position === 'sentenceHead') pos = t('rules_desc_pos_head') + ' '
         else if (setting.position === 'sentenceTail') pos = t('rules_desc_pos_tail') + ' '
         else if (setting.position === 'boundary') pos = t('rules_desc_pos_boundary') + ' '
-        var items = (setting.items || []).map(describeItem).join(' · ')
+        var items = (setting.items || [])
+          .map(function (item) { return describeItem(item, setting.direction === 'exclude') })
+          .join(' · ')
         return pos + dir + ' ' + items
       }
 
