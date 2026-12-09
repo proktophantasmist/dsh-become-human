@@ -255,3 +255,12 @@
 - 拖动事件一律 `event.stopPropagation()`：子块往父组冒泡会把 `dragRef` 改成「拖整组」，点到关键词卡却挪走了整组。真拖整组只能抓括号和连接词那块空白。
 - `data-axis` 全改 `'x'`，落点按卡片中线左右判前后。
 - 「括号」按钮和标题改叫「分组」，`rules_paren_title` 同步改。
+
+### 10.4 扁平积木（0.15.0）
+
+- 编辑期间界面只认一串 token：`{kind:'term', setting}`、`{kind:'join', type}`、`{kind:'paren'}`、`{kind:'close'}`，每个都带 `uid` 当 React key 和拖拽身份。树只是落盘时的样子。
+- 打开编辑：`flattenExpr(rule.expr, true, makeToken)` 把树拍平，最外层那组不包括号。暂存：`parseTokens(tokens)` 再递归下降解析回树，解析出的 `errors` 非空就停在弹窗里，一句都不往后端送。
+- `parseTokens` 的语法：`expr := item (join item)*`，`item := term | '(' expr ')'`。报错点：末尾缺块、括号没配平、两个块之间缺连接词、同一层混用且和或、多余的东西留在末尾。
+- 拖拽只有两种 level：`token`（整串里挪位置）和 `item`（关键词块内部挪关键词），都要带上 `data-drop`/`data-path`/`data-index`/`data-axis`，`path` 用 token 下标或 `''`。
+- 「且/或」是能点的卡片，点一下就地切换，不用再开组设置弹窗；`renderGroupModal` 整段删了。
+- 两次校验分层：先 `parseTokens`（结构对不对），再 `POST /rules/check`（`validateRules` 那套语义，外加空块、只有通配符、句首句尾不许用不限字数的通配符）。主人在 2026-12-09 点出过这个分法，照它写的。

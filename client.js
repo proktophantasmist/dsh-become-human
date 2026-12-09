@@ -235,7 +235,10 @@ window.__ModuleLoader__.load({
       rules_workspace_hint: '从左往右读：块与块之间就是连接关系，括号里是一组。点卡片开设置，按住拖动换位置。',
       rules_add_term: '+ 关键词块',
       rules_add_group: '+ 且/或组',
-      rules_add_paren: '+ 分组',
+      rules_add_paren: '+ 左括号',
+      rules_add_close: '+ 右括号',
+      rules_add_and: '+ 且',
+      rules_add_or: '+ 或',
       rules_term_title: '关键词块',
       rules_group_title: '且/或组',
       rules_paren_title: '分组',
@@ -448,7 +451,10 @@ window.__ModuleLoader__.load({
       rules_workspace_hint: 'Read left to right: the chips between blocks are how they join, brackets hold a group. Click a card for settings, hold and drag to reorder.',
       rules_add_term: '+ keyword block',
       rules_add_group: '+ and/or group',
-      rules_add_paren: '+ group',
+      rules_add_paren: '+ (',
+      rules_add_close: '+ )',
+      rules_add_and: '+ and',
+      rules_add_or: '+ or',
       rules_term_title: 'Keyword block',
       rules_group_title: 'And/or group',
       rules_paren_title: 'Group',
@@ -866,6 +872,33 @@ window.__ModuleLoader__.load({
         background: 'color-mix(in srgb, var(--dsw-alias-border-l3) 50%, transparent)',
         userSelect: 'none',
         flex: 'none',
+      },
+      tokenCard: {
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 6,
+        padding: '4px 6px',
+        border: '1.5px solid var(--dsw-alias-border-l3)',
+        borderRadius: '10px',
+        background: 'var(--dsw-alias-bg-l1)',
+        cursor: 'grab',
+        userSelect: 'none',
+        boxShadow: '0 1px 2px rgba(0,0,0,0.06)',
+      },
+      tokenCardTerm: { padding: '6px 8px' },
+      joinChipBig: {
+        fontSize: 12,
+        lineHeight: '18px',
+        padding: '2px 10px',
+        borderRadius: '999px',
+        background: 'color-mix(in srgb, var(--dsw-alias-border-l3) 45%, transparent)',
+        color: 'var(--dsw-alias-label-secondary)',
+      },
+      parenChip: {
+        fontSize: 15,
+        lineHeight: '18px',
+        color: 'var(--dsw-alias-label-secondary)',
+        padding: '0 3px',
       },
       branch: { display: 'flex', alignItems: 'flex-start', gap: 6, marginBottom: 2 },
       arrowPad: {
@@ -1659,9 +1692,6 @@ window.__ModuleLoader__.load({
         var termEditState = React.useState(null)
         var termEdit = termEditState[0]
         var setTermEdit = termEditState[1]
-        var groupEditState = React.useState(null)
-        var groupEdit = groupEditState[0]
-        var setGroupEdit = groupEditState[1]
         var settingsOpenState = React.useState(false)
         var settingsOpen = settingsOpenState[0]
         var setSettingsOpen = settingsOpenState[1]
@@ -1671,6 +1701,25 @@ window.__ModuleLoader__.load({
         var dragHover = hoverState[0]
         var setDragHover = hoverState[1]
         var commitDragRef = React.useRef(null)
+
+        var tokensState = React.useState([])
+        var tokens = tokensState[0]
+        var setTokens = tokensState[1]
+        var tokensRef = React.useRef([])
+        var uidRef = React.useRef(1)
+
+        /** 生成一个带稳定 uid 的 token，React 列表和拖拽都靠它认人。 */
+        function makeToken(seed) {
+          var uid = uidRef.current
+          uidRef.current += 1
+          return Object.assign({ uid: uid, kind: 'term' }, seed)
+        }
+
+        function setTokenList(next) {
+          setTokens(next)
+          tokensRef.current = next
+        }
+
         var tried = triedState[0]
         var setTried = triedState[1]
 
@@ -1859,120 +1908,162 @@ window.__ModuleLoader__.load({
           )
         }
 
-        function patchTermAt(id, path, patch) {
-          patchExpr(id, function (expr) {
-            return mapExpr(expr, path, function (node) {
-              return Object.assign({}, node, { setting: Object.assign({}, node.setting, patch) })
-            })
+        /** 改一串 token 里某一个；改完立刻同步 ref，拖拽和暂存读到的都是最新的。 */
+        function patchToken(index, fn) {
+          var next = tokens.slice()
+          if (!next[index]) return
+          next[index] = fn(next[index])
+          setTokens(next)
+          tokensRef.current = next
+        }
+
+        function appendToken(seed) {
+          var next = tokens.concat([makeToken(seed)])
+          setTokens(next)
+          tokensRef.current = next
+        }
+
+        function removeToken(index) {
+          var next = tokens.filter(function (tk, i) {
+            return i !== index
+          })
+          setTokens(next)
+          tokensRef.current = next
+        }
+
+        function patchTermSetting(index, patch) {
+          patchToken(index, function (tk) {
+            return Object.assign({}, tk, { setting: Object.assign({}, tk.setting, patch) })
           })
         }
 
-        function patchItemAt(id, path, index, patch) {
-          patchExpr(id, function (expr) {
-            return mapExpr(expr, path, function (node) {
-              var items = (node.setting.items || []).map(function (item, i) {
-                return i === index ? Object.assign({}, item, patch) : item
-              })
-              return Object.assign({}, node, { setting: Object.assign({}, node.setting, { items: items }) })
+        function patchTermItem(index, itemIndex, patch) {
+          patchToken(index, function (tk) {
+            var items = ((tk.setting || {}).items || []).map(function (item, i) {
+              return i === itemIndex ? Object.assign({}, item, patch) : item
             })
+            return Object.assign({}, tk, { setting: Object.assign({}, tk.setting, { items: items }) })
           })
         }
 
-        function addItemAt(id, path, kind) {
+        function addTermItem(index, kind) {
           var item =
             kind === 'keyword'
               ? { kind: 'keyword', text: '' }
               : kind === 'wordlist'
                 ? { kind: 'wordlist', words: [], label: '' }
                 : { kind: 'wildcard', min: 0, max: 2 }
-          patchExpr(id, function (expr) {
-            return mapExpr(expr, path, function (node) {
-              return Object.assign({}, node, {
-                setting: Object.assign({}, node.setting, { items: (node.setting.items || []).concat([item]) }),
-              })
+          patchToken(index, function (tk) {
+            return Object.assign({}, tk, {
+              setting: Object.assign({}, tk.setting, { items: ((tk.setting || {}).items || []).concat([item]) }),
             })
           })
         }
 
-        function removeItemAt(id, path, index) {
-          patchExpr(id, function (expr) {
-            return mapExpr(expr, path, function (node) {
-              return Object.assign({}, node, {
-                setting: Object.assign({}, node.setting, {
-                  items: (node.setting.items || []).filter(function (item, i) {
-                    return i !== index
-                  }),
+        function removeTermItem(index, itemIndex) {
+          patchToken(index, function (tk) {
+            return Object.assign({}, tk, {
+              setting: Object.assign({}, tk.setting, {
+                items: ((tk.setting || {}).items || []).filter(function (item, i) {
+                  return i !== itemIndex
                 }),
-              })
+              }),
             })
           })
         }
 
-        /** 按路径取节点。 */
-        function nodeAt(expr, path) {
-          var node = expr
-          for (var i = 0; i < path.length; i += 1) {
-            if (!node || !node.children) return null
-            node = node.children[path[i]]
+        /** 一块新的空关键词。 */
+        function blankSetting() {
+          return { direction: 'include', position: 'anywhere', items: [] }
+        }
+
+        /** 把表达式树拍平成一串 token：关键词块、且/或、左右括号。最外层那组不包括号。 */
+        function flattenExpr(expr, isRoot, mk) {
+          if (!expr) return []
+          if (expr.type === 'term') return [mk({ kind: 'term', setting: expr.setting || blankSetting() })]
+          var kids = expr.children || []
+          var out = []
+          kids.forEach(function (child, i) {
+            if (i > 0) out.push(mk({ kind: 'join', type: expr.type }))
+            out = out.concat(flattenExpr(child, false, mk))
+          })
+          if (!isRoot) {
+            out.unshift(mk({ kind: 'paren' }))
+            out.push(mk({ kind: 'close' }))
           }
-          return node || null
+          return out
         }
 
-        /** 往组里加一个子块。 */
-        function addChildAt(id, path, factory) {
-          patchExpr(id, function (expr) {
-            return mapExpr(expr, path, function (node) {
-              if (!node || !node.children) return node
-              return Object.assign({}, node, { children: node.children.concat([factory()]) })
+        /** 把 token 串解析回表达式树，顺手把语法问题攒成 errors。 */
+        function parseTokens(tokens) {
+          var i = 0
+          var errors = []
+          function fail(msg) {
+            if (errors.indexOf(msg) < 0) errors.push(msg)
+          }
+          function parseItem() {
+            var tk = tokens[i]
+            if (!tk) {
+              fail('末尾还缺一个块')
+              return null
+            }
+            if (tk.kind === 'term') {
+              i += 1
+              return { type: 'term', setting: tk.setting || blankSetting() }
+            }
+            if (tk.kind === 'paren') {
+              i += 1
+              var inner = parseExpr(true)
+              if (!tokens[i] || tokens[i].kind !== 'close') {
+                fail('这个左括号没有配上右括号')
+                return inner
+              }
+              i += 1
+              return inner
+            }
+            fail('这里该放一个关键词块或者左括号')
+            return null
+          }
+          function parseExpr(inParen) {
+            var first = parseItem()
+            if (!first) return null
+            var items = [first]
+            var joins = []
+            while (true) {
+              var tk = tokens[i]
+              if (!tk) break
+              if (tk.kind === 'close') {
+                if (!inParen) fail('这个右括号没有配上左括号')
+                break
+              }
+              if (tk.kind === 'join') {
+                i += 1
+                joins.push(tk.type)
+                var next = parseItem()
+                if (!next) break
+                items.push(next)
+                continue
+              }
+              fail('两个块之间缺一个「且」或者「或」')
+              var loose = parseItem()
+              if (!loose) break
+              items.push(loose)
+            }
+            if (items.length === 1) return items[0]
+            var mixed = false
+            joins.forEach(function (jt) {
+              if (jt !== joins[0]) mixed = true
             })
-          })
-        }
-
-        /** 顶层容器：根不是组就包一层，保证「往顶层加」永远只加一层，不套娃。 */
-        function ensureRootGroup(expr) {
-          if (!expr) return { type: 'and', children: [] }
-          if (expr.type === 'and' || expr.type === 'or') return expr
-          return { type: 'and', children: [expr] }
-        }
-
-        /** 顶层加模块：一律追加进同一个根组，不把旧内容重新包一遍。 */
-        function addRootAt(id, kind) {
-          patchExpr(id, function (expr) {
-            var root = ensureRootGroup(expr)
-            var child =
-              kind === 'term'
-                ? blankTerm()
-                : kind === 'group'
-                  ? { type: 'or', children: [blankTerm(), blankTerm()] }
-                  : { type: 'and', children: [blankTerm()] }
-            return Object.assign({}, root, { children: (root.children || []).concat([child]) })
-          })
-        }
-
-        /** 删掉树上一个节点；根删成空块。 */
-        function dropNodeAt(id, path) {
-          patchExpr(id, function (expr) {
-            if (!path.length) return blankTerm()
-            var parentPath = path.slice(0, -1)
-            var index = path[path.length - 1]
-            return mapExpr(expr, parentPath, function (node) {
-              if (!node || !node.children) return node
-              var children = node.children.filter(function (child, i) {
-                return i !== index
-              })
-              if (!children.length) return blankTerm()
-              return Object.assign({}, node, { children: children })
-            })
-          })
-        }
-
-        /** 换这一组的连接方式。 */
-        function setGroupType(id, path, type) {
-          patchExpr(id, function (expr) {
-            return mapExpr(expr, path, function (node) {
-              return Object.assign({}, node, { type: type })
-            })
-          })
+            if (mixed) fail('同一层里不能既用「且」又用「或」，拆开用括号分组')
+            return { type: joins[0] || 'and', children: items }
+          }
+          if (!tokens.length) {
+            fail('一个块都还没有')
+            return { expr: null, errors: errors }
+          }
+          var expr = parseExpr(false)
+          if (i < tokens.length) fail('后面还有多余的东西，检查一下括号')
+          return { expr: expr, errors: errors }
         }
 
         function addRule() {
@@ -2043,6 +2134,10 @@ window.__ModuleLoader__.load({
           setEditingId(rule.id)
           setBackup(JSON.parse(JSON.stringify(rule)))
           setNotice('')
+          setSettingsOpen(false)
+          setTermEdit(null)
+          setItemEdit(null)
+          setTokenList(flattenExpr(rule.expr, true, makeToken))
         }
 
         function stageRule() {
@@ -2052,10 +2147,17 @@ window.__ModuleLoader__.load({
             setBackup(null)
             return
           }
+          var parsed = parseTokens(tokensRef.current || [])
+          if (parsed.errors.length) {
+            setNotice(fill(t('rules_check_failed'), 'msg', parsed.errors.join('；')))
+            return
+          }
+          var nextRule = Object.assign({}, rule, { expr: parsed.expr })
+          replaceRule(rule.id, nextRule)
           fetch(API_RULES_CHECK, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ rule: rule }),
+            body: JSON.stringify({ rule: nextRule }),
           })
             .then(function (res) {
               return res.json()
@@ -2249,129 +2351,94 @@ window.__ModuleLoader__.load({
             }
           }
 
-          function dataProps(level, parentPath, index) {
-            if (!parentPath) return {}
-            return {
-              'data-drop': level,
-              'data-path': parentPath.join('.'),
-              'data-index': index,
-              'data-axis': 'x',
-            }
-          }
-
           commitDragRef.current = function (drag, target) {
+            var list = tokensRef.current || []
             var from = drag.index
             var insert = target.before ? target.index : target.index + 1
             if (insert > from) insert -= 1
             if (insert === from) return
-            patchExpr(rule.id, function (expr) {
-              return mapExpr(expr, drag.path, function (node) {
-                if (!node) return node
-                if (drag.level === 'item') {
-                  var items = ((node.setting || {}).items || []).slice()
-                  var moved = items.splice(from, 1)[0]
-                  items.splice(insert, 0, moved)
-                  return Object.assign({}, node, {
-                    setting: Object.assign({}, node.setting, { items: items }),
-                  })
-                }
-                var children = (node.children || []).slice()
-                var movedChild = children.splice(from, 1)[0]
-                children.splice(insert, 0, movedChild)
-                return Object.assign({}, node, { children: children })
+            if (drag.level === 'item') {
+              var termIndex = drag.path[0]
+              var tk = list[termIndex]
+              if (!tk) return
+              var items = ((tk.setting || {}).items || []).slice()
+              var movedItem = items.splice(from, 1)[0]
+              items.splice(insert, 0, movedItem)
+              var nextList = list.slice()
+              nextList[termIndex] = Object.assign({}, tk, {
+                setting: Object.assign({}, tk.setting, { items: items }),
               })
-            })
+              setTokenList(nextList)
+              return
+            }
+            var next = list.slice()
+            var moved = next.splice(from, 1)[0]
+            if (!moved) return
+            next.splice(insert, 0, moved)
+            setTokenList(next)
           }
 
-          function renderTerm(node, path, index, parentPath) {
-            var setting = settingOf(node)
-            var items = setting.items || []
-            var summary = items.length ? items.map(itemSummary).join(' → ') : t('rules_term_empty_hint')
-            var style = Object.assign({}, S.moduleCard, S.moduleCardX)
-            if (parentPath) Object.assign(style, dropStyle('child', parentPath, index, 'x'))
-            return h(
-              'div',
-              Object.assign(
-                {
-                  key: 'term-' + path.join('.'),
-                  style: style,
-                  title: t('rules_drag_hint'),
-                  onClick: function (event) {
-                    event.stopPropagation()
-                    setTermEdit({ ruleId: rule.id, path: path.slice() })
-                  },
-                  onPointerDown: parentPath
-                    ? function (event) {
-                        event.stopPropagation()
-                        beginDrag(event, 'child', parentPath, index || 0)
-                      }
-                    : undefined,
-                },
-                dataProps('child', parentPath, index),
-              ),
-              h(
+          /** 渲染一个 token：关键词块、且/或、左右括号，都是同一层能拖的卡片。 */
+          function renderToken(tk, index) {
+            var style = Object.assign({}, S.tokenCard)
+            if (tk.kind === 'term') Object.assign(style, S.tokenCardTerm)
+            Object.assign(style, dropStyle('token', [], index, 'x') || {})
+            var body
+            if (tk.kind === 'join') {
+              body = h('span', { style: S.joinChipBig }, tk.type === 'or' ? t('rules_or') : t('rules_and'))
+            } else if (tk.kind === 'paren' || tk.kind === 'close') {
+              body = h('span', { style: S.parenChip }, tk.kind === 'paren' ? '（' : '）')
+            } else {
+              var setting = settingOf(tk)
+              var items = setting.items || []
+              var summary = items.length ? items.map(itemSummary).join(' → ') : t('rules_term_empty_hint')
+              body = h(
                 'div',
                 { style: S.moduleHead },
                 h('span', { style: S.moduleKind }, t('rules_term_title')),
                 h('span', { style: S.moduleSummary }, summary),
                 h('span', { style: S.moduleMeta }, termMeta(setting)),
-                h(
-                  'button',
-                  {
-                    style: S.dangerBtn,
-                    title: t('rules_remove_term'),
-                    onClick: function (event) {
-                      event.stopPropagation()
-                      dropNodeAt(rule.id, path)
-                    },
-                  },
-                  '×',
-                ),
-              ),
-            )
-          }
-
-          function renderGroup(node, path, index, parentPath) {
-            var kids = node.children || []
-            var joinText = node.type === 'or' ? t('rules_or') : t('rules_and')
-            var style = Object.assign({}, S.groupInline)
-            if (parentPath) Object.assign(style, dropStyle('child', parentPath, index, 'x'))
-            var body = []
-            kids.forEach(function (child, i) {
-              if (i > 0) body.push(h('span', { key: 'join' + i, style: S.joinChip }, joinText))
-              body.push(renderNode(child, path.concat([i]), i, path))
-            })
-            function openGroup(event) {
-              event.stopPropagation()
-              setGroupEdit({ ruleId: rule.id, path: path.slice() })
+              )
             }
             return h(
               'div',
-              Object.assign(
-                {
-                  key: 'group-' + path.join('.'),
-                  style: style,
-                  title: t('rules_group_title'),
-                  onClick: openGroup,
-                  onPointerDown: parentPath
-                    ? function (event) {
-                        event.stopPropagation()
-                        beginDrag(event, 'child', parentPath, index || 0)
-                      }
-                    : undefined,
+              {
+                key: 'tok-' + tk.uid,
+                style: style,
+                title: t('rules_drag_hint'),
+                onClick: function (event) {
+                  event.stopPropagation()
+                  if (tk.kind === 'term') {
+                    setTermEdit({ ruleId: rule.id, index: index })
+                  } else if (tk.kind === 'join') {
+                    patchToken(index, function (old) {
+                      return Object.assign({}, old, { type: old.type === 'or' ? 'and' : 'or' })
+                    })
+                  }
                 },
-                dataProps('child', parentPath, index),
+                onPointerDown: function (event) {
+                  event.stopPropagation()
+                  beginDrag(event, 'token', [], index)
+                },
+                'data-drop': 'token',
+                'data-path': '',
+                'data-index': index,
+                'data-axis': 'x',
+              },
+              body,
+              h(
+                'button',
+                {
+                  style: S.dangerBtn,
+                  title: t('rules_remove_term'),
+                  onClick: function (event) {
+                    event.stopPropagation()
+                    removeToken(index)
+                  },
+                },
+                '×',
               ),
-              h('span', { style: S.bracket }, '（'),
-              body.length ? body : h('span', { style: S.dropHint }, t('rules_module_empty')),
-              h('span', { style: S.bracket }, '）'),
             )
-          }
-
-          function renderNode(node, path, index, parentPath) {
-            if (!node) return null
-            if (node.type === 'term') return renderTerm(node, path, index, parentPath)
-            return renderGroup(node, path, index, parentPath)
           }
 
           function modalBox(title, children, close) {
@@ -2399,13 +2466,13 @@ window.__ModuleLoader__.load({
 
           function renderTermModal() {
             if (!termEdit || termEdit.ruleId !== rule.id) return null
-            var node = nodeAt(rule.expr, termEdit.path)
-            if (!node || node.type !== 'term') return null
-            var setting = settingOf(node)
+            var tk = tokens[termEdit.index]
+            if (!tk || tk.kind !== 'term') return null
+            var setting = settingOf(tk)
             var items = setting.items || []
             var cards = items.map(function (item, i) {
               var style = Object.assign({}, S.moduleCard)
-              Object.assign(style, dropStyle('item', termEdit.path, i, 'x'))
+              Object.assign(style, dropStyle('item', [termEdit.index], i, 'x') || {})
               return h(
                 'div',
                 Object.assign(
@@ -2416,18 +2483,19 @@ window.__ModuleLoader__.load({
                     onClick: function () {
                       setItemEdit({
                         ruleId: rule.id,
-                        path: termEdit.path,
+                        termIndex: termEdit.index,
                         index: i,
                         draft: Object.assign({}, item),
                       })
                     },
                     onPointerDown: function (event) {
-                      beginDrag(event, 'item', termEdit.path, i)
+                      event.stopPropagation()
+                      beginDrag(event, 'item', [termEdit.index], i)
                     },
                   },
                   {
                     'data-drop': 'item',
-                    'data-path': termEdit.path.join('.'),
+                    'data-path': String(termEdit.index),
                     'data-index': i,
                     'data-axis': 'x',
                   },
@@ -2440,7 +2508,7 @@ window.__ModuleLoader__.load({
                     style: S.dangerBtn,
                     onClick: function (event) {
                       event.stopPropagation()
-                      removeItemAt(rule.id, termEdit.path, i)
+                      removeTermItem(termEdit.index, i)
                     },
                   },
                   '×',
@@ -2464,7 +2532,7 @@ window.__ModuleLoader__.load({
                       { value: 'exclude', label: t('rules_dir_exclude') },
                     ],
                     function (value) {
-                      patchTermAt(rule.id, termEdit.path, { direction: value })
+                      patchTermSetting(termEdit.index, { direction: value })
                     },
                   ),
                   h('span', { style: S.editLabel }, t('rules_pos')),
@@ -2478,7 +2546,7 @@ window.__ModuleLoader__.load({
                       { value: 'boundary', label: t('rules_pos_boundary') },
                     ],
                     function (value) {
-                      patchTermAt(rule.id, termEdit.path, { position: value })
+                      patchTermSetting(termEdit.index, { position: value })
                     },
                   ),
                 ),
@@ -2491,7 +2559,7 @@ window.__ModuleLoader__.load({
                     {
                       style: S.miniBtn,
                       onClick: function () {
-                        addItemAt(rule.id, termEdit.path, 'keyword')
+                        addTermItem(termEdit.index, 'keyword')
                       },
                     },
                     t('rules_add_keyword'),
@@ -2501,7 +2569,7 @@ window.__ModuleLoader__.load({
                     {
                       style: S.miniBtn,
                       onClick: function () {
-                        addItemAt(rule.id, termEdit.path, 'wordlist')
+                        addTermItem(termEdit.index, 'wordlist')
                       },
                     },
                     t('rules_add_wordlist'),
@@ -2511,7 +2579,7 @@ window.__ModuleLoader__.load({
                     {
                       style: S.miniBtn,
                       onClick: function () {
-                        addItemAt(rule.id, termEdit.path, 'wildcard')
+                        addTermItem(termEdit.index, 'wildcard')
                       },
                     },
                     t('rules_add_wildcard'),
@@ -2529,101 +2597,6 @@ window.__ModuleLoader__.load({
             )
           }
 
-          function renderGroupModal() {
-            if (!groupEdit || groupEdit.ruleId !== rule.id) return null
-            var node = nodeAt(rule.expr, groupEdit.path)
-            if (!node || (node.type !== 'and' && node.type !== 'or')) return null
-            return modalBox(
-              t('rules_group_edit'),
-              h(
-                'div',
-                {},
-                h(
-                  'div',
-                  { style: S.editRow },
-                  h('span', { style: S.editLabel }, t('rules_group_join')),
-                  h(
-                    'button',
-                    {
-                      style: node.type === 'and' ? S.btnPrimary : S.btn,
-                      onClick: function () {
-                        setGroupType(rule.id, groupEdit.path, 'and')
-                      },
-                    },
-                    t('rules_and'),
-                  ),
-                  h(
-                    'button',
-                    {
-                      style: node.type === 'or' ? S.btnPrimary : S.btn,
-                      onClick: function () {
-                        setGroupType(rule.id, groupEdit.path, 'or')
-                      },
-                    },
-                    t('rules_or'),
-                  ),
-                ),
-                h('p', { style: S.ruleHint }, t('rules_add_into')),
-                h(
-                  'div',
-                  { style: S.addRow },
-                  h(
-                    'button',
-                    {
-                      style: S.miniBtn,
-                      onClick: function () {
-                        addChildAt(rule.id, groupEdit.path, blankTerm)
-                      },
-                    },
-                    t('rules_add_term'),
-                  ),
-                  h(
-                    'button',
-                    {
-                      style: S.miniBtn,
-                      onClick: function () {
-                        addChildAt(rule.id, groupEdit.path, function () {
-                          return { type: 'or', children: [blankTerm(), blankTerm()] }
-                        })
-                      },
-                    },
-                    t('rules_add_group'),
-                  ),
-                  h(
-                    'button',
-                    {
-                      style: S.miniBtn,
-                      onClick: function () {
-                        addChildAt(rule.id, groupEdit.path, function () {
-                          return { type: 'and', children: [blankTerm()] }
-                        })
-                      },
-                    },
-                    t('rules_add_paren'),
-                  ),
-                ),
-                h(
-                  'div',
-                  { style: S.editRow },
-                  h(
-                    'button',
-                    {
-                      style: S.dangerBtn,
-                      onClick: function () {
-                        dropNodeAt(rule.id, groupEdit.path)
-                        setGroupEdit(null)
-                      },
-                    },
-                    t('rules_remove_group'),
-                  ),
-                  h('button', { style: S.btn, onClick: function () { setGroupEdit(null) } }, t('rules_close')),
-                ),
-              ),
-              function () {
-                setGroupEdit(null)
-              },
-            )
-          }
 
           function renderItemModal() {
             if (!itemEdit || itemEdit.ruleId !== rule.id) return null
@@ -2713,7 +2686,7 @@ window.__ModuleLoader__.load({
                     {
                       style: S.btnPrimary,
                       onClick: function () {
-                        patchItemAt(itemEdit.ruleId, itemEdit.path, itemEdit.index, itemEdit.draft)
+                        patchTermItem(itemEdit.termIndex, itemEdit.index, itemEdit.draft)
                         setItemEdit(null)
                       },
                     },
@@ -2729,18 +2702,10 @@ window.__ModuleLoader__.load({
           }
 
           function workspaceBody() {
-            var root = rule.expr
-            if (!root) return h('span', { style: S.dropHint }, t('rules_module_empty'))
-            if (root.type !== 'and' && root.type !== 'or') return renderNode(root, [], 0, null)
-            var kids = root.children || []
-            if (!kids.length) return h('span', { style: S.dropHint }, t('rules_module_empty'))
-            var joinText = root.type === 'or' ? t('rules_or') : t('rules_and')
-            var out = []
-            kids.forEach(function (child, i) {
-              if (i > 0) out.push(h('span', { key: 'wjoin' + i, style: S.joinChip }, joinText))
-              out.push(renderNode(child, [i], i, []))
+            if (!tokens.length) return h('span', { style: S.dropHint }, t('rules_module_empty'))
+            return tokens.map(function (tk, index) {
+              return renderToken(tk, index)
             })
-            return out
           }
 
           var head = h(
@@ -2885,9 +2850,11 @@ window.__ModuleLoader__.load({
             h(
               'div',
               { style: S.addRow },
-              h('button', { style: S.miniBtn, onClick: function () { addRootAt(rule.id, 'term') } }, t('rules_add_term')),
-              h('button', { style: S.miniBtn, onClick: function () { addRootAt(rule.id, 'group') } }, t('rules_add_group')),
-              h('button', { style: S.miniBtn, onClick: function () { addRootAt(rule.id, 'paren') } }, t('rules_add_paren')),
+              h('button', { style: S.miniBtn, onClick: function () { appendToken({ kind: 'term', setting: blankSetting() }) } }, t('rules_add_term')),
+              h('button', { style: S.miniBtn, onClick: function () { appendToken({ kind: 'join', type: 'and' }) } }, t('rules_add_and')),
+              h('button', { style: S.miniBtn, onClick: function () { appendToken({ kind: 'join', type: 'or' }) } }, t('rules_add_or')),
+              h('button', { style: S.miniBtn, onClick: function () { appendToken({ kind: 'paren' }) } }, t('rules_add_paren')),
+              h('button', { style: S.miniBtn, onClick: function () { appendToken({ kind: 'close' }) } }, t('rules_add_close')),
             ),
             h(
               'div',
