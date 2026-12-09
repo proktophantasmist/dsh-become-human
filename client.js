@@ -129,7 +129,7 @@ window.__ModuleLoader__.load({
 
       tab_settings: '设置',
       tab_rules: '规则',
-      rules_title: '出口检查规则',
+      rules_title: '审稿规则',
       rules_intro: '命中这些词句与句式的回复会被拦截。每条规则一张卡片，块自左向右依次匹配。可在下方粘贴文本试跑，查看命中的规则。',
       rules_loading: '正在读取规则…',
       rules_failed: '规则读取失败：{msg}',
@@ -338,7 +338,7 @@ window.__ModuleLoader__.load({
 
       tab_settings: 'Settings',
       tab_rules: 'Rules',
-      rules_title: 'Outbound check rules',
+      rules_title: 'Review rules',
       rules_intro: 'These phrases and patterns are caught before sending. Each card is one rule, its blocks matched left to right. Paste a paragraph in the box below to see which rules fire.',
       rules_loading: 'Loading rules…',
       rules_failed: 'Failed to load rules: {msg}',

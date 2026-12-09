@@ -6,6 +6,8 @@
 !/package.json
 !/cordis.patch.yml
 !/client.js
+!/locale/
+!/locale/**
 !/lib/
 !/lib/**
 !/test/

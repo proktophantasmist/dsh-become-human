@@ -327,5 +327,14 @@
 - 「出口检查」这个词在正文里还剩几处（`rules_title`、`thoughtflow_rules_empty`、README 里讲机制那几段），它们是**讲这件事叫什么**，不是指那一栏的名字，故意留着。
 - 以后真要改包名（`dsh-become-human` 在 npm 上是空的，查过），要付的账写在这儿备查：发新包 → 旧包标 deprecated 指过去 → `awesome-dsh-plugin` 与 Plugin Hub 两处索引各再提一次 → 本机卸载重装，入口 id 从 `dsh-sansan-humanize` 变成新 id，配置里的规则表和规则段要跟着搬。
 
+### 10.11 插件中心的名字走 locale，规则页改叫「审稿规则」（0.18.19）
+
+- 主人 2026-12-09 补的两件：规则页那个标题「出口检查规则」改成「审稿规则」；插件中心那一页的名字也要换成「大肥鱼变人」，不是露包名。
+- **插件中心的名字不来自包名之外的任何地方**：Plugin Manager 和 Settings 是读导出的 locale JSON 里的 `meta.title` / `meta.description`，读不到才退回 `package.json` 的 `name` / `description`。所以新增 `locale/zh.json` 与 `locale/en.json`，只放 `meta.title` 和 `meta.description`；没配 `meta.detail`，详情页按规矩退回读 README。
+- 配套：`package.json` 的 `exports` 加 `"./locale/*.json": "./locale/*.json"`，`files` 加 `"locale/*.json"`，`.gitignore` 白名单放行 `!/locale/` 与 `!/locale/**`（这个仓库先 `*` 全挡再点名放行，新目录必须补两条，否则 git 当它不存在）。
+- 顺带的好处：以前插件中心会把 `package.json` 那串更新记录当简介铺出来，现在 `meta.description` 顶上，一屏能读完功能、用法和限制那几句。
+- 规则页标题：`rules_title` zh `出口检查规则` → `审稿规则`，en `Outbound check rules` → `Review rules`。
+- locale 是现读文件，改完不用重装；保险起见在插件中心关一次再开一次，让清单重新读一遍。
+
 
 
