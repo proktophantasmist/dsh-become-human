@@ -2,7 +2,7 @@
  * dsh-sansan-humanize — 浏览器（client）半侧
  *
  * 三块东西，一套 locale：
- *   ① 设置页「出口检查」：思考总纲 + 改稿提示词，两块编辑器并排，各存各的；
+ *   ① 设置页「大肥鱼变人」：思考总纲 + 改稿提示词，两块编辑器并排，各存各的；
  *   ② 插件中心 → 本组合包详情页（plugins.bundle.config，键 = 包名）；
  *   ③ 会话头右侧常驻小徽标：显示上一轮被退稿几次。
  *
@@ -40,7 +40,7 @@ window.__ModuleLoader__.load({
     var API_RULES_APPLY = '/api/dsh-sansan-humanize/rules/apply'
 
     var zh = {
-      nav: '出口检查',
+      nav: '大肥鱼变人',
 
       thoughtflow_title: '思考总纲',
       thoughtflow_intro: '这段正文原样注入系统提示词，位于人设卡之前。修改后保存，下一轮生效。',
@@ -101,7 +101,7 @@ window.__ModuleLoader__.load({
       badge_title: '上一轮退稿 {n} 次 · {t}',
 
       workspace_title: '不审稿的工作区',
-      workspace_intro: '勾选的工作区跳过出口检查：回复原样发出，不检查语气与标点，也不做改写。适用于正文不进入聊天消息的会话。',
+      workspace_intro: '勾选的工作区不做检查：回复原样发出，不检查语气与标点，也不做改写。适用于正文不进入聊天消息的会话。',
       workspace_none: '尚未排除任何工作区，所有会话均照常审稿。',
       workspace_pick: '选择要加入的工作区',
       workspace_empty: '当前没有可选的工作区。',
@@ -249,7 +249,7 @@ window.__ModuleLoader__.load({
     }
 
     var en = {
-      nav: 'Output check',
+      nav: 'Become Human',
 
       thoughtflow_title: 'Thought flow',
       thoughtflow_intro: 'Injected verbatim into the system prompt, ahead of the persona card. Save to apply from the next turn.',
@@ -310,7 +310,7 @@ window.__ModuleLoader__.load({
       badge_title: '{n} rewrite(s) last turn · {t}',
 
       workspace_title: 'Workspaces without review',
-      workspace_intro: 'Checked workspaces skip the output check: no tone check, no punctuation check, no rewrite. Sessions whose text never reaches the chat, such as QQ, belong here.',
+      workspace_intro: 'Checked workspaces skip the review: no tone check, no punctuation check, no rewrite. Sessions whose text never reaches the chat, such as QQ, belong here.',
       workspace_none: 'No workspace is skipped yet; every session here is still checked.',
       workspace_pick: 'Add a workspace',
       workspace_empty: 'No workspaces available.',

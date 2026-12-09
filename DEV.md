@@ -319,5 +319,13 @@
 - **去掉「与磁盘一致」**：规则页底部那截改成 `dirty ? t('rules_dirty') : null`，`rules_clean` 键 zh/en 一起删。正文编辑两张卡（思考总纲、改稿提示词）同步：`clean` 键 zh/en 一起删，`if (ready)` 改成 `if (ready && dirty)`、三元改成直接 `t('dirty')`，没改动时那一格不渲染。所以设置页现在四处未保存标记都只在真有改动时出现。
 - **改稿提示词里那句过期了**：`buildBypassMessages()`（`lib/index.js:556`）先 `stripForRewrite()` 把思考块、工具调用整块摘掉、工具结果整条丢掉，最后 push 的那条 user 消息末尾才是 `待改的正文（只改这一段…）：\n---\n${draft}\n---`。历史里既没有上一条助手消息的思考，那份被拦下的原文也从来没进过会话。所以 `lib/rewrite-prompt.md` 第 1、3、18、20 行和 `lib/index.js` 的 `DEFAULT_REWRITE_MARK`、`TOOL_TEXT_RETRY_NOTE` 里所有「上一条消息里那段思考」都改成「最后那段『待改的正文』」，只改位置指代，别动其余要求。`rewrite-prompt.md` 每次现读，改完不用重启；`lib/*.js` 要在插件中心关一次再开一次。
 
+### 10.10 展示名改成「大肥鱼变人」（0.18.18）
+
+- 主人 2026-12-09 定的名字：插件本身还在优化，**先别动 npm 包**，只把展示名改好，设置页那一栏也要跟着换。
+- 名字的来由：`humanize` 本来就是 *Detroit: Become Human* 的梗，直译「变人」；再叠上社区对 DeepSeek 的爱称「大肥鱼」（识图乌龙，模型把自家蓝鲸 logo 认成一条蓝色大肥鱼）。所以中文是「大肥鱼变人」，英文侧用 `Become Human`。
+- 只动展示层，一个字节的包名、入口 id、接口路径都不碰：`client.js` 的 `zh.nav` 和 `en.nav` 两个键，加 `workspace_intro` 里两处「跳过出口检查 / skip the output check」改成「不做检查 / skip the review」（旧称呼不能留在新名字底下）。
+- 「出口检查」这个词在正文里还剩几处（`rules_title`、`thoughtflow_rules_empty`、README 里讲机制那几段），它们是**讲这件事叫什么**，不是指那一栏的名字，故意留着。
+- 以后真要改包名（`dsh-become-human` 在 npm 上是空的，查过），要付的账写在这儿备查：发新包 → 旧包标 deprecated 指过去 → `awesome-dsh-plugin` 与 Plugin Hub 两处索引各再提一次 → 本机卸载重装，入口 id 从 `dsh-sansan-humanize` 变成新 id，配置里的规则表和规则段要跟着搬。
+
 
 
