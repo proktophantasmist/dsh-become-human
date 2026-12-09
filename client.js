@@ -48,6 +48,7 @@ window.__ModuleLoader__.load({
       thoughtflow_intro: '这段正文原样注进系统提示词，位置在人设卡之前。改它就是改流程，改完点保存，下一轮说话就用新的。',
       thoughtflow_body_title: '总纲正文',
       thoughtflow_body_hint: '锚点两行之间留空就好，规则内容在下面那框，保存时填回锚点里。',
+      thoughtflow_stale: '宿主跑的还是旧版本，这两个框认不出新字段。到插件中心把本插件关开一次就会重新载入。',
       reload_title: '重新从磁盘读一遍，两个框里没保存的改动都会丢',
       save_title: '把两个框的内容写回文件，锚点之间用规则段那框',
       thoughtflow_anchor_hint: '正文里必须保留 <!-- BEGIN sansan:rules --> 和 <!-- END sansan:rules --> 这两行标记，它们圈出规则段的位置。',
@@ -275,6 +276,7 @@ window.__ModuleLoader__.load({
       thoughtflow_intro: 'Injected verbatim into the system prompt, ahead of the persona card.',
       thoughtflow_body_title: 'Body',
       thoughtflow_body_hint: 'Leave the two anchor lines empty between them; the rules live in the box below and are filled back on save.',
+      thoughtflow_stale: 'The host is still running an older version of this plugin, so these two boxes cannot see the new fields. Toggle the plugin off and on in the plugin center to reload it.',
       reload_title: 'Re-read from disk; unsaved edits in both boxes are lost',
       save_title: 'Write both boxes back to the file, using the rules box between the anchors',
       thoughtflow_anchor_hint: 'The body must keep <!-- BEGIN sansan:rules --> and <!-- END sansan:rules -->; they mark where the rules block lives.',
@@ -1218,15 +1220,21 @@ window.__ModuleLoader__.load({
         var error = errorState[0]
         var setError = errorState[1]
 
+        var staleState = React.useState(false)
+        var stale = staleState[0]
+        var setStale = staleState[1]
+
         var ready = snap !== null
         var dirty = ready && (body !== snap.body || rules !== snap.rules)
         var anchorOk = hasAnchor(body)
 
         function adopt(data) {
+          var old = data.body == null && data.rules == null
+          setStale(old)
           setSnap(data)
           setBody(data.body != null ? data.body : data.text || '')
           var next = data.rules || ''
-          if (!next && data.hasAnchor !== false && data.defaultRules) {
+          if (!next && data.defaultRules) {
             next = data.defaultRules
             setNotice(t('thoughtflow_rules_autofill'))
           }
@@ -1339,6 +1347,7 @@ window.__ModuleLoader__.load({
           }),
           h('p', { style: anchorOk ? S.meta : S.warnBox }, anchorOk ? t('thoughtflow_body_hint') : t('thoughtflow_anchor_missing')),
           h('p', { style: S.meta }, t('thoughtflow_anchor_hint')),
+          stale ? h('p', { style: S.warnBox }, t('thoughtflow_stale')) : null,
           h(
             'div',
             { style: S.sectionHead },
