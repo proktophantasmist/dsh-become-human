@@ -362,6 +362,15 @@
 - 实测：`GET /models` 一次性回来 4 条线，deepseek-flash `[off,low,high,max] default=high`、claude-haiku-5-5 `[off,minimal,low,medium,high,xhigh,max]`、MiniMax-M4 `[low,medium,high,xhigh,max]`；全量 34 个模型解析耗时 353ms，之后五分钟走缓存。`POST /config` 存 `xhigh` 成功落盘（旧白名单会把它退回 low），随后还原成 `deepseek-account / deepseek-flash / low`，磁盘核对一致。
 - 临时探针：为了摸 `resolveModelInfo` 的真实长相，`handleModels` 里挂过一个 `?probe=1` 的分支把 `Object.keys` 和原始对象倒出来，摸清后整段删干净，正式响应里只剩 `ok / providers / current`。
 
+### 10.14 强度档直接摆原文（0.18.22）
+
+- 主人 2026-12-09 的原话：「能不能就用原来的 low、high、max 之类的」。上一版把档位翻成了中文（关闭 / 最小 / 低 / 中 / 高 / 很高 / 最高），一长串里「很高」和「最高」挨着，看着容易混，也跟主界面那边对不上。
+- 改法：`readEffortList` 顺手把每一档的显示名读出来，凑成 `names`（id → name），档项取 `name/label/title/displayName` 里第一个非空的；名字跟 id 一样就不重复记。目录里每个模型多一个 `effortNames` 字段，前端 `effortNames[id] || id`，DSH 没给名字就露 id。
+- 删掉 `EFFORT_LABELS` 与七个标签键（`effort_off / minimal / low / medium / high / xhigh / max`），中英两侧各少七个键，196/196 对齐。`effort_label`（思考强度）与 `effort_default_mark`（默认）留着。
+- 目录读不到时的退路仍给 off/low/medium/high/max，这时候没有名字可读，正好也是原文。
+- 实测：`GET /models` 里 deepseek-flash 给出 `{"off":"Off","low":"Low","high":"High","max":"Max"}`，claude-haiku-5-5 多出 `{"minimal":"Minimal","xhigh":"Xhigh"}`，MiniMax-M4 没有 off。
+
+
 
 
 

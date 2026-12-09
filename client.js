@@ -118,13 +118,6 @@ window.__ModuleLoader__.load({
       model_flash: 'V4.1 Flash（速度快、成本低）',
       model_pro: 'V4 Pro（速度较慢、效果更稳）',
       effort_label: '思考强度',
-      effort_off: '关闭',
-      effort_minimal: '最小',
-      effort_low: '低',
-      effort_medium: '中',
-      effort_high: '高',
-      effort_xhigh: '很高',
-      effort_max: '最高',
       effort_default_mark: '（默认）',
       config_catalog_loading: '正在读取模型目录…',
       config_catalog_failed: '读不到模型目录，暂时只有当前选中这一项；主程序那边装好之后刷新这页再来。',
@@ -332,13 +325,6 @@ window.__ModuleLoader__.load({
       model_flash: 'V4.1 Flash (faster, lower cost)',
       model_pro: 'V4 Pro (slower, more stable)',
       effort_label: 'Thinking',
-      effort_off: 'Off',
-      effort_minimal: 'Minimal',
-      effort_low: 'Low',
-      effort_medium: 'Medium',
-      effort_high: 'High',
-      effort_xhigh: 'XHigh',
-      effort_max: 'Max',
       effort_default_mark: ' (default)',
       config_catalog_loading: 'Reading the model catalog…',
       config_catalog_failed: 'The catalog could not be read, so only the current pick is listed. Install it in the main app, then reload this page.',
@@ -1694,15 +1680,6 @@ window.__ModuleLoader__.load({
         var effort = typeof cfg.rewriteReasoningEffort === 'string' ? cfg.rewriteReasoningEffort : 'low'
 
         var MODEL_LABELS = { 'deepseek-flash': t('model_flash'), 'deepseek-v4-pro': t('model_pro') }
-        var EFFORT_LABELS = {
-          off: t('effort_off'),
-          minimal: t('effort_minimal'),
-          low: t('effort_low'),
-          medium: t('effort_medium'),
-          high: t('effort_high'),
-          xhigh: t('effort_xhigh'),
-          max: t('effort_max'),
-        }
 
         // 目录读不到时也留一条退路：把当前选中的那项自己摆进下拉，别让人对着空列表。
         var providers = catalog.providers.length
@@ -1724,6 +1701,8 @@ window.__ModuleLoader__.load({
           }
         }
         var efforts = picked.efforts && picked.efforts.length ? picked.efforts : ['off', 'low', 'medium', 'high', 'max']
+        // 档位照 DSH 给的名字摆（Low / High / Max 这种），它没给名字就露 id。
+        var effortNames = picked.effortNames || {}
         // 存档里那一档这条模型不认时，下拉上摆模型自己给的默认档，再退到第一档。
         var shownEffort =
           efforts.indexOf(effort) !== -1
@@ -1828,7 +1807,7 @@ window.__ModuleLoader__.load({
                     shownEffort,
                     efforts,
                     function (id) {
-                      var label = EFFORT_LABELS[id] || id
+                      var label = effortNames[id] || id
                       return id === picked.defaultEffort ? label + t('effort_default_mark') : label
                     },
                     pickEffort,
