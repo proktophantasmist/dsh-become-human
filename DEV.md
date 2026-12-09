@@ -290,6 +290,7 @@
 - **0.18.3 多举例、去档位**：`shapeExamples(expr)` 先收候选（`or` 组按分支拆、否则按词表第 1/2/3 个词换词），再按 `EXAMPLES_BUDGET = 20` 裁：头一个不裁，后面的挤得下才加。`OR` 组有分支时不再额外推入整体骨架，否则会出现「接 或 不接 / 接 / 不接」这种重复。
 - `readRate(rate)` 只回频率，档位（红/黄）是宿主处置，进提示词模型看不懂还得再解释一段，撤掉。
 - `describeItem(item, listSome)`：方向为视角 exclude 时词表列前三个（`rules_desc_wordlist_rest` 补总数），include 仍是首词加总数。生成段那边 exclude 本来就用 `slice(0, 3)`，界面与提示词对齐。
-- **0.18.5 百分比的排除方向是反的**：`rule-model.js` 里两条软规则用 `{kind:'percent', min:100, max:100}` 表示「每句都没有」，旧读法直接写「每句都要」正好读反。现在 `readRate(rate, exclude)` 与 `describeRate(rate, exclude)` 都收方向，exclude 且 100/100 时读「整段全都没有才报」/「整段一处都没有才提醒」。改这里时别只看数字，先翻 `lib/rules.js` 那段注释确认语义。
+- **0.18.5 百分比的排除方向是反的**：`rule-model.js` 里两条软规则用 `{kind:'percent', min:100, max:100}` 表示「每句都没有」，旧读法直接写「每句都要」正好读反。现在 `readRate(rate, exclude)` 与 `describeRate(rate, exclude)` 都收方向，exclude 且 100/100 时读「整段一处都没有才算」。改这里时别只看数字，先翻 `lib/rules.js` 那段注释确认语义。
+- **0.18.6 频率 = 命中率**（`lib/rule-engine.js:183` `rateOk`）：命中指这一句满足规则条件，含的规则命中=有、不含的规则命中=没有。所以 include 100/100 是每句都有才算、exclude 100/100 是整段一处都没有才算；百分比与次数零同样按方向分两种说法。新加频率说法时先问一句「这个方向下命中是什么意思」。
 
 

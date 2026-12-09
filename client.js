@@ -225,10 +225,12 @@ window.__ModuleLoader__.load({
       rules_desc_join_and: '且',
       rules_desc_join_or: '或',
       rules_desc_rate_none: '命中就报',
-      rules_desc_rate_all: '每一句都要命中',
+      rules_desc_rate_all: '每一句都要有才提醒',
       rules_desc_rate_whole_missing: '整段一处都没有才提醒',
       rules_desc_rate_zero: '一句都不许命中',
-      rules_desc_rate_percent: '命中 {a}%~{b}% 的句子',
+      rules_desc_rate_zero_missing: '一句都不许漏',
+      rules_desc_rate_percent: '{a}%~{b}% 的句子都要有',
+      rules_desc_rate_percent_missing: '{a}%~{b}% 的句子都不能有',
       rules_desc_rate_count_min: '整篇至少命中 {a} 句',
       rules_desc_rate_count: '整篇命中 {a}~{b} 句',
       rules_desc_sev_red: '判红',
@@ -455,10 +457,12 @@ window.__ModuleLoader__.load({
       rules_desc_join_and: 'and',
       rules_desc_join_or: 'or',
       rules_desc_rate_none: 'fires on any hit',
-      rules_desc_rate_all: 'must hit every sentence',
+      rules_desc_rate_all: 'only when every sentence has it',
       rules_desc_rate_whole_missing: 'only when the whole answer has none',
       rules_desc_rate_zero: 'must hit no sentence',
-      rules_desc_rate_percent: 'hits {a}%~{b}% of sentences',
+      rules_desc_rate_zero_missing: 'no sentence may miss it',
+      rules_desc_rate_percent: '{a}%~{b}% of sentences must have it',
+      rules_desc_rate_percent_missing: '{a}%~{b}% of sentences must not have it',
       rules_desc_rate_count_min: 'hits at least {a} sentences',
       rules_desc_rate_count: 'hits {a}~{b} sentences',
       rules_desc_sev_red: 'red',
@@ -1953,7 +1957,9 @@ window.__ModuleLoader__.load({
         if (rate.kind === 'count') {
           var min = rate.min == null ? 0 : rate.min
           var max = rate.max == null ? null : rate.max
-          if (min === 0 && max === 0) return t('rules_desc_rate_zero')
+          if (min === 0 && max === 0) {
+            return exclude ? t('rules_desc_rate_zero_missing') : t('rules_desc_rate_zero')
+          }
           if (max == null) return fill(t('rules_desc_rate_count_min'), 'a', min)
           return fill(fill(t('rules_desc_rate_count'), 'a', min), 'b', max)
         }
@@ -1962,7 +1968,7 @@ window.__ModuleLoader__.load({
         if (lo === 100 && hi === 100) {
           return exclude ? t('rules_desc_rate_whole_missing') : t('rules_desc_rate_all')
         }
-        return fill(fill(t('rules_desc_rate_percent'), 'a', lo), 'b', hi)
+        return fill(fill(t(exclude ? 'rules_desc_rate_percent_missing' : 'rules_desc_rate_percent'), 'a', lo), 'b', hi)
       }
 
       function describeDirection(node) {
