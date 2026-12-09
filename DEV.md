@@ -67,6 +67,7 @@
 11. **`rateOk` 不许再写「零命中直接放过」**（0.10.5 拔掉）：原来第一行 `if (hitCount === 0) return false`，本意是防「百分比起始为 0」的恒真规则，结果把「包含 + 词表 + 次数 0」这条正常用法一起堵死了——设了永远不报，界面上还看不出原因。现在空着的 `min` 当 0、`max` 当不限，`count 0~0` 就是「一次都不许命中」，和不包含 + 100% 等价。
 12. **`tag` 是归类不是名字**（0.10.6 改）：规则上那个字段以前叫 `name`，被我当「这条规则叫什么」用了；主人要的是 tag——同一个 tag 的规则，生成提示词时摆进同一段。数据模型、接口、界面一整套都换成了 `tag`，`cleanRules` 会把旧配置里的 `name` 自动迁过来，`label` 一起丢掉。别再往规则上加「名字」，提示词那边查不到。
 13. **描述行是算出来的，别手写**：卡片上那句人话由 `describeRule()` 从 `expr` + `rate` + `severity` 现拼，改判定逻辑时不用同步改文案；`describeNode` 对 and/or 递归，两端加括号。
+14. **别指望原生拖放**（0.14.0 修）：`draggable` + `dragstart/drop` 这套在桌面壳里收不到事件，0.13.0、0.13.1 两版「拖不动」全是这个原因，查数据模型查了半天都是白费。界面里要拖，自己接 `pointerdown/pointermove/pointerup`，用 `elementFromPoint` 找落点，别依赖浏览器 DnD。
 
 ## 五、更新记录
 
@@ -237,3 +238,12 @@
 - `branch` 也 `draggable`，`dragRef` 带 `level: child`，`onDrop` 走 `moveChildAt`，同一层 children 里调序。
 - 括号是 and/or 组的视觉，组整块挪的时候括号跟着走，不能单独拆开。
 - `S.termCard` 给关键词规则块加边框，`S.moduleCard` 的边框加粗到 1.5px 并带阴影。
+
+### 10.2 编辑页重做与自接 pointer 拖拽（0.14.0）
+
+- 工作区只渲染模块卡：关键词规则块、且/或组。频率、拼接、方向位置收进 `termEdit` / `groupEdit` 弹窗，点卡片才开；规则自己的频率、说明、排除词收进「规则设置」折叠区，默认折叠。
+- 拖拽全部改成自接事件，跟 10.1 那套 `draggable/dragstart/drop` 无关：`pointerdown` 记起点和拖点，`pointermove` 超过 7 像素才进入拖动（不超就算点击），拖动中 `document.elementFromPoint` 找 `[data-drop]`，**同 level 且 `data-path` 相同**才算合法落点，`data-axis` 决定按横向还是纵向中线判 `before`。
+- 拖动的卡片 `data-drop='child'`（在组里）或 `'child'` 的组头（整组挪）；根节点不给 `data-drop`、不挂 `onPointerDown`，所以拖不动，也拖不进去。
+- 松手时走 `commitDragRef.current(drag, target)`：`insert = target.before ? target.index : target.index + 1`，`insert > from` 时减一，相同就不动；`item` 改 `setting.items`，`child` 改 `children`。
+- 拖动结束吞掉一次 `click`（`suppressClick`），免得松手又弹一次设置框。
+- 落点提示用 `dragHover` state 画 2px 亮线，不 marker 到 DOM 上，React 重渲染也不会乱。

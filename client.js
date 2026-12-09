@@ -231,6 +231,23 @@ window.__ModuleLoader__.load({
       rules_apply_failed: '写不进去：{msg}',
       rules_check_failed: '这条还过不了：{msg}',
       rules_compound: '这条是复合规则（且 / 或），先在界面外改，界面只认单条。',
+      rules_workspace: '拼接工作区',
+      rules_workspace_hint: '按住卡片拖动换位置，点一下打开它的设置',
+      rules_add_term: '+ 关键词块',
+      rules_add_group: '+ 且/或组',
+      rules_add_paren: '+ 括号',
+      rules_term_title: '关键词块',
+      rules_group_title: '且/或组',
+      rules_paren_title: '括号',
+      rules_rule_settings: '规则设置',
+      rules_rule_settings_more: '标签 · 档位 · 频率 · 说明 · 排除词',
+      rules_module_empty: '（还没有模块）',
+      rules_term_edit: '关键词块设置',
+      rules_group_edit: '且/或组设置',
+      rules_add_into: '加进这一组',
+      rules_remove_group: '删掉这一组',
+      rules_remove_term: '删掉这一块',
+      rules_drag_hint: '按住拖动换位置，点一下开设置',
     }
 
     var en = {
@@ -425,6 +442,23 @@ window.__ModuleLoader__.load({
       rules_apply_failed: 'Cannot write: {msg}',
       rules_check_failed: 'Not ready yet: {msg}',
       rules_compound: 'Composite rule (and/or). Edit it outside the UI for now; the panel only handles single terms.',
+      rules_workspace: 'Compose area',
+      rules_workspace_hint: 'Drag a card to reorder, click one to open its settings',
+      rules_add_term: '+ keyword block',
+      rules_add_group: '+ and/or group',
+      rules_add_paren: '+ brackets',
+      rules_term_title: 'Keyword block',
+      rules_group_title: 'And/or group',
+      rules_paren_title: 'Brackets',
+      rules_rule_settings: 'Rule settings',
+      rules_rule_settings_more: 'tag · level · rate · note · exclude words',
+      rules_module_empty: '(empty)',
+      rules_term_edit: 'Keyword block settings',
+      rules_group_edit: 'And/or group settings',
+      rules_add_into: 'Add into this group',
+      rules_remove_group: 'Delete this group',
+      rules_remove_term: 'Delete this block',
+      rules_drag_hint: 'Hold and drag to reorder, click to open settings',
     }
 
     var S = {
@@ -772,6 +806,32 @@ window.__ModuleLoader__.load({
         borderRadius: '10px',
         background: 'rgba(255,255,255,0.05)',
       },
+      workspace: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+        padding: 10,
+        marginTop: 8,
+        border: '1px dashed var(--dsw-alias-border-l3)',
+        borderRadius: 'var(--dsw-radius-md)',
+        minHeight: 72,
+      },
+      workspaceHead: { fontSize: 11.5, color: 'var(--dsw-alias-label-tertiary)', userSelect: 'none' },
+      moduleCardX: { cursor: 'grab', padding: '8px 10px' },
+      moduleHead: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', width: '100%' },
+      moduleSummary: { fontSize: 13, color: 'var(--dsw-alias-label-primary)' },
+      moduleMeta: { fontSize: 11.5, color: 'var(--dsw-alias-label-tertiary)' },
+      moduleBody: { display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 },
+      groupHead: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        padding: '2px 0',
+        cursor: 'pointer',
+        userSelect: 'none',
+      },
+      addRow: { display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10, alignItems: 'center' },
+      dropHint: { fontSize: 11.5, color: 'var(--dsw-alias-label-tertiary)' },
       groupBox: {
         marginTop: 6,
         marginLeft: 8,
@@ -1567,7 +1627,21 @@ window.__ModuleLoader__.load({
         var itemEditState = React.useState(null)
         var itemEdit = itemEditState[0]
         var setItemEdit = itemEditState[1]
+        var termEditState = React.useState(null)
+        var termEdit = termEditState[0]
+        var setTermEdit = termEditState[1]
+        var groupEditState = React.useState(null)
+        var groupEdit = groupEditState[0]
+        var setGroupEdit = groupEditState[1]
+        var settingsOpenState = React.useState(false)
+        var settingsOpen = settingsOpenState[0]
+        var setSettingsOpen = settingsOpenState[1]
         var dragRef = React.useRef(null)
+        var dragHoverRef = React.useRef(null)
+        var hoverState = React.useState(null)
+        var dragHover = hoverState[0]
+        var setDragHover = hoverState[1]
+        var commitDragRef = React.useRef(null)
         var tried = triedState[0]
         var setTried = triedState[1]
 
@@ -1614,6 +1688,89 @@ window.__ModuleLoader__.load({
 
         React.useEffect(function () {
           load()
+        }, [])
+
+        /* 拖拽用指针事件自己算，不走浏览器原生 drag：
+           原生 drag 在桌面壳里会被窗口拖动区吃掉，卡片一动不动。 */
+        React.useEffect(function () {
+          function clearHover() {
+            dragHoverRef.current = null
+            setDragHover(null)
+          }
+
+          function onMove(event) {
+            var drag = dragRef.current
+            if (!drag) return
+            var dx = event.clientX - drag.x0
+            var dy = event.clientY - drag.y0
+            if (!drag.active) {
+              if (Math.abs(dx) + Math.abs(dy) < 7) return
+              drag.active = true
+              document.body.style.cursor = 'grabbing'
+              document.body.style.userSelect = 'none'
+            }
+            var el = document.elementFromPoint(event.clientX, event.clientY)
+            var node = el && el.closest ? el.closest('[data-drop]') : null
+            var next = null
+            if (node) {
+              var level = node.getAttribute('data-drop')
+              var pathKey = node.getAttribute('data-path') || ''
+              var index = Number(node.getAttribute('data-index'))
+              if (level === drag.level && pathKey === drag.path.join('.')) {
+                var rect = node.getBoundingClientRect()
+                var axis = node.getAttribute('data-axis') || 'y'
+                var before =
+                  axis === 'x'
+                    ? event.clientX < rect.left + rect.width / 2
+                    : event.clientY < rect.top + rect.height / 2
+                next = {
+                  key: level + '|' + pathKey + '|' + index,
+                  level: level,
+                  path: pathKey,
+                  index: index,
+                  before: before,
+                  axis: axis,
+                }
+              }
+            }
+            var prev = dragHoverRef.current
+            var same =
+              (!prev && !next) ||
+              (prev && next && prev.key === next.key && prev.before === next.before)
+            if (!same) {
+              dragHoverRef.current = next
+              setDragHover(next)
+            }
+          }
+
+          function onUp() {
+            var drag = dragRef.current
+            var hover = dragHoverRef.current
+            dragRef.current = null
+            clearHover()
+            document.body.style.cursor = ''
+            document.body.style.userSelect = ''
+            if (!drag || !drag.active) return
+            // 拖完吞掉这一下 click，别顺手把设置弹窗也点开
+            var stop = function (event) {
+              event.stopPropagation()
+              event.preventDefault()
+            }
+            window.addEventListener('click', stop, true)
+            setTimeout(function () {
+              window.removeEventListener('click', stop, true)
+            }, 0)
+            if (hover && commitDragRef.current) commitDragRef.current(drag, hover)
+          }
+
+          window.addEventListener('pointermove', onMove)
+          window.addEventListener('pointerup', onUp)
+          window.addEventListener('pointercancel', onUp)
+          return function () {
+            window.removeEventListener('pointermove', onMove)
+            window.removeEventListener('pointerup', onUp)
+            window.removeEventListener('pointercancel', onUp)
+          }
         }, [])
 
         function run() {
@@ -1722,36 +1879,67 @@ window.__ModuleLoader__.load({
           })
         }
 
-        function addBranch(id, path) {
+        /** 按路径取节点。 */
+        function nodeAt(expr, path) {
+          var node = expr
+          for (var i = 0; i < path.length; i += 1) {
+            if (!node || !node.children) return null
+            node = node.children[path[i]]
+          }
+          return node || null
+        }
+
+        /** 往组里加一个子块。 */
+        function addChildAt(id, path, factory) {
           patchExpr(id, function (expr) {
             return mapExpr(expr, path, function (node) {
-              return Object.assign({}, node, { children: (node.children || []).concat([blankTerm()]) })
+              if (!node || !node.children) return node
+              return Object.assign({}, node, { children: node.children.concat([factory()]) })
             })
           })
         }
 
-        function dropBranchAt(id, path, index) {
+        /** 顶层加模块：根是单块就包成组，根是组就直接追加。 */
+        function addRootAt(id, kind) {
           patchExpr(id, function (expr) {
-            return mapExpr(expr, path, function (node) {
-              return Object.assign({}, node, {
-                children: (node.children || []).filter(function (child, i) {
-                  return i !== index
-                }),
+            if (kind === 'term') {
+              if (!expr || expr.type === 'term') {
+                return { type: 'and', children: [expr || blankTerm(), blankTerm()] }
+              }
+              return Object.assign({}, expr, { children: (expr.children || []).concat([blankTerm()]) })
+            }
+            if (kind === 'group') {
+              return {
+                type: 'and',
+                children: [expr || blankTerm(), { type: 'or', children: [blankTerm(), blankTerm()] }],
+              }
+            }
+            return { type: 'and', children: [expr || blankTerm()] }
+          })
+        }
+
+        /** 删掉树上一个节点；根删成空块。 */
+        function dropNodeAt(id, path) {
+          patchExpr(id, function (expr) {
+            if (!path.length) return blankTerm()
+            var parentPath = path.slice(0, -1)
+            var index = path[path.length - 1]
+            return mapExpr(expr, parentPath, function (node) {
+              if (!node || !node.children) return node
+              var children = node.children.filter(function (child, i) {
+                return i !== index
               })
+              if (!children.length) return blankTerm()
+              return Object.assign({}, node, { children: children })
             })
           })
         }
 
-        function wrapTop(id, type) {
-          patchExpr(id, function (expr) {
-            return { type: type, children: [expr, blankTerm()] }
-          })
-        }
-
-        function flipJoin(id, path) {
+        /** 换这一组的连接方式。 */
+        function setGroupType(id, path, type) {
           patchExpr(id, function (expr) {
             return mapExpr(expr, path, function (node) {
-              return Object.assign({}, node, { type: node.type === 'or' ? 'and' : 'or' })
+              return Object.assign({}, node, { type: type })
             })
           })
         }
@@ -1984,227 +2172,550 @@ window.__ModuleLoader__.load({
           })
         }
 
-        /** 编辑一张规则：名字、档位、频率、表达式树，全在这一块里改。 */
+        /** 编辑一张规则：工作区里只摆模块卡，点开才看设置。 */
         function renderEditor(rule) {
-          function renderTerm(node, path) {
-            var setting = node.setting || {}
-            var items = setting.items || []
-            var rows = h(
-              'div',
-              { style: S.moduleRow },
-              items.map(function (item, index) {
-                return h(
-                  'div',
-                  {
-                    key: 'it' + index,
-                    style: S.moduleCard,
-                    draggable: true,
-                    title: t('rules_item_hint'),
-                    onClick: function () {
-                      setItemEdit({
-                        ruleId: rule.id,
-                        path: path,
-                        index: index,
-                        draft: Object.assign({}, item),
-                      })
-                    },
-                    onDragStart: function (event) {
-                      dragRef.current = { level: 'item', path: path, index: index }
-                      try {
-                        event.dataTransfer.setData('text/plain', String(index))
-                      } catch (err) {}
-                    },
-                    onDragOver: function (event) {
-                      if (!dragRef.current) return
-                      event.preventDefault()
-                    },
-                    onDrop: function (event) {
-                      event.preventDefault()
-                      var from = dragRef.current
-                      dragRef.current = null
-                      if (!from || from.level !== 'item' || from.path.join('.') !== path.join('.')) return
-                      if (from.index === index) return
-                      moveItemAt(rule.id, path, from.index, index)
-                    },
-                  },
-                  h('span', { style: S.moduleKind }, itemKindLabel(item)),
-                  h('span', { style: S.moduleText }, itemSummary(item)),
-                  h(
-                    'button',
-                    {
-                      style: S.dangerBtn,
-                      onClick: function (event) {
-                        event.stopPropagation()
-                        removeItemAt(rule.id, path, index)
-                      },
-                    },
-                    '×',
-                  ),
-                )
-              }),
-            )
-            return h(
-              'div',
-              { style: S.termCard },
-              h(
-                'div',
-                { style: S.editRow },
-                h('span', { style: S.editLabel }, t('rules_dir')),
-                selectBox(
-                  'dir',
-                  setting.direction === 'exclude' ? 'exclude' : 'include',
-                  [
-                    { value: 'include', label: t('rules_dir_include') },
-                    { value: 'exclude', label: t('rules_dir_exclude') },
-                  ],
-                  function (value) {
-                    patchTermAt(rule.id, path, { direction: value })
-                  },
-                ),
-                h('span', { style: S.editLabel }, t('rules_pos')),
-                selectBox(
-                  'pos',
-                  setting.position || 'anywhere',
-                  [
-                    { value: 'anywhere', label: t('rules_pos_all') },
-                    { value: 'sentenceHead', label: t('rules_pos_head') },
-                    { value: 'sentenceTail', label: t('rules_pos_tail') },
-                    { value: 'boundary', label: t('rules_pos_boundary') },
-                  ],
-                  function (value) {
-                    patchTermAt(rule.id, path, { position: value })
-                  },
-                ),
-              ),
-              rows,
-              h(
-                'div',
-                { style: S.editRow },
-                h('button', { style: S.miniBtn, onClick: function () { addItemAt(rule.id, path, 'keyword') } }, t('rules_add_keyword')),
-                h('button', { style: S.miniBtn, onClick: function () { addItemAt(rule.id, path, 'wordlist') } }, t('rules_add_wordlist')),
-                h('button', { style: S.miniBtn, onClick: function () { addItemAt(rule.id, path, 'wildcard') } }, t('rules_add_wildcard')),
-              ),
-            )
-          }
-
-          function renderNode(node, path) {
-            if (!node) return null
-            if (node.type === 'term') return renderTerm(node, path)
-            var join = node.type === 'or' ? t('rules_or') : t('rules_and')
-            var kids = []
-            ;(node.children || []).forEach(function (child, index) {
-              if (index > 0) kids.push(h('div', { key: 'join' + index, style: S.arrowPad }, join))
-              kids.push(
-                h(
-                  'div',
-                  {
-                    key: 'br' + index,
-                    style: S.branch,
-                    draggable: true,
-                    onDragStart: function (event) {
-                      dragRef.current = { level: 'child', path: path, index: index }
-                      try {
-                        event.dataTransfer.setData('text/plain', String(index))
-                      } catch (err) {}
-                    },
-                    onDragOver: function (event) {
-                      if (!dragRef.current || dragRef.current.level !== 'child') return
-                      event.preventDefault()
-                    },
-                    onDrop: function (event) {
-                      event.preventDefault()
-                      var from = dragRef.current
-                      dragRef.current = null
-                      if (!from || from.level !== 'child' || from.path.join('.') !== path.join('.')) return
-                      if (from.index === index) return
-                      moveChildAt(rule.id, path, from.index, index)
-                    },
-                  },
-                  renderNode(child, path.concat([index])),
-                  h('button', { style: S.dangerBtn, onClick: function () { dropBranchAt(rule.id, path, index) } }, '×'),
-                ),
-              )
-            })
-            kids.push(
-              h(
-                'div',
-                { key: 'add', style: S.editRow },
-                h('button', { style: S.miniBtn, onClick: function () { addBranch(rule.id, path) } }, t('rules_add_branch')),
-                h('button', { style: S.miniBtn, onClick: function () { flipJoin(rule.id, path) } }, node.type === 'or' ? t('rules_to_and') : t('rules_to_or')),
-              ),
-            )
-            return h(
-              'div',
-              { style: S.groupBox },
-              h(
-                'div',
-                { style: S.editRow },
-                h('span', { style: S.bracket }, '（'),
-                h('span', { style: S.editLabel }, join),
-                h('span', { style: S.bracket }, '）'),
-              ),
-              kids,
-            )
-          }
-
           var rate = rule.rate || null
           var rateMode = rate == null ? 'none' : rate.kind === 'count' ? 'count' : 'percent'
           var minValue = rate == null || rate.min == null ? '' : rate.min
           var maxValue = rate == null || rate.max == null ? '' : rate.max
-          var rateBox = h(
-            'div',
-            { style: S.editRow },
-            h('span', { style: S.editLabel }, t('rules_rate')),
-            selectBox(
-              'rate',
-              rateMode,
-              [
-                { value: 'none', label: t('rules_rate_none') },
-                { value: 'percent', label: t('rules_rate_by_percent') },
-                { value: 'count', label: t('rules_rate_by_count') },
-              ],
-              function (value) {
-                if (value === 'none') patchRule(rule.id, { rate: null })
-                else if (value === 'percent') patchRule(rule.id, { rate: { kind: 'percent', min: null, max: 100 } })
-                else patchRule(rule.id, { rate: { kind: 'count', min: null, max: null } })
+
+          function settingOf(node) {
+            return (node && node.setting) || {}
+          }
+
+          function termMeta(setting) {
+            var dir = setting.direction === 'exclude' ? t('rules_dir_exclude') : t('rules_dir_include')
+            var posKey =
+              {
+                anywhere: 'rules_pos_all',
+                sentenceHead: 'rules_pos_head',
+                sentenceTail: 'rules_pos_tail',
+                boundary: 'rules_pos_boundary',
+              }[setting.position || 'anywhere'] || 'rules_pos_all'
+            return dir + ' · ' + t(posKey)
+          }
+
+          function dropStyle(level, path, index, axis) {
+            if (!dragHover || dragHover.key !== level + '|' + path.join('.') + '|' + index) return null
+            var color = '#5aa9ff'
+            if (axis === 'x') {
+              return { boxShadow: dragHover.before ? 'inset 3px 0 0 ' + color : 'inset -3px 0 0 ' + color }
+            }
+            return { boxShadow: dragHover.before ? 'inset 0 3px 0 ' + color : 'inset 0 -3px 0 ' + color }
+          }
+
+          function beginDrag(event, level, path, index) {
+            if (event.button !== 0) return
+            var target = event.target
+            if (target && target.closest && target.closest('button')) return
+            dragRef.current = {
+              level: level,
+              path: path.slice(),
+              index: index,
+              x0: event.clientX,
+              y0: event.clientY,
+              active: false,
+            }
+          }
+
+          function dataProps(level, parentPath, index) {
+            if (!parentPath) return {}
+            return {
+              'data-drop': level,
+              'data-path': parentPath.join('.'),
+              'data-index': index,
+              'data-axis': 'y',
+            }
+          }
+
+          commitDragRef.current = function (drag, target) {
+            var from = drag.index
+            var insert = target.before ? target.index : target.index + 1
+            if (insert > from) insert -= 1
+            if (insert === from) return
+            patchExpr(rule.id, function (expr) {
+              return mapExpr(expr, drag.path, function (node) {
+                if (!node) return node
+                if (drag.level === 'item') {
+                  var items = ((node.setting || {}).items || []).slice()
+                  var moved = items.splice(from, 1)[0]
+                  items.splice(insert, 0, moved)
+                  return Object.assign({}, node, {
+                    setting: Object.assign({}, node.setting, { items: items }),
+                  })
+                }
+                var children = (node.children || []).slice()
+                var movedChild = children.splice(from, 1)[0]
+                children.splice(insert, 0, movedChild)
+                return Object.assign({}, node, { children: children })
+              })
+            })
+          }
+
+          function renderTerm(node, path, index, parentPath) {
+            var setting = settingOf(node)
+            var items = setting.items || []
+            var summary = items.length ? items.map(itemSummary).join(' → ') : t('rules_module_empty')
+            var style = Object.assign({}, S.moduleCard, S.moduleCardX)
+            if (parentPath) Object.assign(style, dropStyle('child', parentPath, index, 'y'))
+            return h(
+              'div',
+              Object.assign(
+                {
+                  key: 'term-' + path.join('.'),
+                  style: style,
+                  title: t('rules_drag_hint'),
+                  onClick: function () {
+                    setTermEdit({ ruleId: rule.id, path: path.slice() })
+                  },
+                  onPointerDown: parentPath
+                    ? function (event) {
+                        beginDrag(event, 'child', parentPath, index || 0)
+                      }
+                    : undefined,
+                },
+                dataProps('child', parentPath, index),
+              ),
+              h(
+                'div',
+                { style: S.moduleHead },
+                h('span', { style: S.moduleKind }, t('rules_term_title')),
+                h('span', { style: S.moduleSummary }, summary),
+                h('span', { style: S.moduleMeta }, termMeta(setting)),
+                h(
+                  'button',
+                  {
+                    style: S.dangerBtn,
+                    title: t('rules_remove_term'),
+                    onClick: function (event) {
+                      event.stopPropagation()
+                      dropNodeAt(rule.id, path)
+                    },
+                  },
+                  '×',
+                ),
+              ),
+            )
+          }
+
+          function renderGroup(node, path, index, parentPath) {
+            var kids = node.children || []
+            var single = kids.length <= 1
+            var label = single ? t('rules_paren_title') : node.type === 'or' ? t('rules_or') : t('rules_and')
+            var style = Object.assign({}, S.groupBox)
+            if (parentPath) Object.assign(style, dropStyle('child', parentPath, index, 'y'))
+            var body = []
+            kids.forEach(function (child, i) {
+              if (i > 0) {
+                body.push(
+                  h(
+                    'div',
+                    { key: 'join' + i, style: S.arrowPad },
+                    node.type === 'or' ? t('rules_or') : t('rules_and'),
+                  ),
+                )
+              }
+              body.push(renderNode(child, path.concat([i]), i, path))
+            })
+            return h(
+              'div',
+              Object.assign(
+                {
+                  key: 'group-' + path.join('.'),
+                  style: style,
+                },
+                dataProps('child', parentPath, index),
+              ),
+              h(
+                'div',
+                {
+                  style: S.groupHead,
+                  onPointerDown: parentPath
+                    ? function (event) {
+                        beginDrag(event, 'child', parentPath, index || 0)
+                      }
+                    : undefined,
+                  onClick: function () {
+                    setGroupEdit({ ruleId: rule.id, path: path.slice() })
+                  },
+                },
+                h('span', { style: S.bracket }, '（'),
+                h('span', { style: S.editLabel }, label),
+                h('span', { style: S.bracket }, '）'),
+                h('span', { style: S.moduleMeta }, t('rules_drag_hint')),
+              ),
+              body.length
+                ? h('div', { style: S.moduleBody }, body)
+                : h('div', { style: S.dropHint }, t('rules_module_empty')),
+            )
+          }
+
+          function renderNode(node, path, index, parentPath) {
+            if (!node) return null
+            if (node.type === 'term') return renderTerm(node, path, index, parentPath)
+            return renderGroup(node, path, index, parentPath)
+          }
+
+          function modalBox(title, children, close) {
+            return h(
+              'div',
+              { style: S.modalMask, onClick: close },
+              h(
+                'div',
+                {
+                  style: S.modalBox,
+                  onClick: function (event) {
+                    event.stopPropagation()
+                  },
+                },
+                h(
+                  'div',
+                  { style: S.modalHead },
+                  h('h3', { style: S.title }, title),
+                  h('button', { style: S.miniBtn, onClick: close }, '×'),
+                ),
+                children,
+              ),
+            )
+          }
+
+          function renderTermModal() {
+            if (!termEdit || termEdit.ruleId !== rule.id) return null
+            var node = nodeAt(rule.expr, termEdit.path)
+            if (!node || node.type !== 'term') return null
+            var setting = settingOf(node)
+            var items = setting.items || []
+            var cards = items.map(function (item, i) {
+              var style = Object.assign({}, S.moduleCard)
+              Object.assign(style, dropStyle('item', termEdit.path, i, 'x'))
+              return h(
+                'div',
+                Object.assign(
+                  {
+                    key: 'ti' + i,
+                    style: style,
+                    title: t('rules_item_hint'),
+                    onClick: function () {
+                      setItemEdit({
+                        ruleId: rule.id,
+                        path: termEdit.path,
+                        index: i,
+                        draft: Object.assign({}, item),
+                      })
+                    },
+                    onPointerDown: function (event) {
+                      beginDrag(event, 'item', termEdit.path, i)
+                    },
+                  },
+                  {
+                    'data-drop': 'item',
+                    'data-path': termEdit.path.join('.'),
+                    'data-index': i,
+                    'data-axis': 'x',
+                  },
+                ),
+                h('span', { style: S.moduleKind }, itemKindLabel(item)),
+                h('span', { style: S.moduleText }, itemSummary(item)),
+                h(
+                  'button',
+                  {
+                    style: S.dangerBtn,
+                    onClick: function (event) {
+                      event.stopPropagation()
+                      removeItemAt(rule.id, termEdit.path, i)
+                    },
+                  },
+                  '×',
+                ),
+              )
+            })
+            return modalBox(
+              t('rules_term_edit'),
+              h(
+                'div',
+                {},
+                h(
+                  'div',
+                  { style: S.editRow },
+                  h('span', { style: S.editLabel }, t('rules_dir')),
+                  selectBox(
+                    'tdir',
+                    setting.direction === 'exclude' ? 'exclude' : 'include',
+                    [
+                      { value: 'include', label: t('rules_dir_include') },
+                      { value: 'exclude', label: t('rules_dir_exclude') },
+                    ],
+                    function (value) {
+                      patchTermAt(rule.id, termEdit.path, { direction: value })
+                    },
+                  ),
+                  h('span', { style: S.editLabel }, t('rules_pos')),
+                  selectBox(
+                    'tpos',
+                    setting.position || 'anywhere',
+                    [
+                      { value: 'anywhere', label: t('rules_pos_all') },
+                      { value: 'sentenceHead', label: t('rules_pos_head') },
+                      { value: 'sentenceTail', label: t('rules_pos_tail') },
+                      { value: 'boundary', label: t('rules_pos_boundary') },
+                    ],
+                    function (value) {
+                      patchTermAt(rule.id, termEdit.path, { position: value })
+                    },
+                  ),
+                ),
+                h('div', { style: S.moduleBody }, cards.length ? cards : h('span', { style: S.dropHint }, t('rules_module_empty'))),
+                h(
+                  'div',
+                  { style: S.addRow },
+                  h(
+                    'button',
+                    {
+                      style: S.miniBtn,
+                      onClick: function () {
+                        addItemAt(rule.id, termEdit.path, 'keyword')
+                      },
+                    },
+                    t('rules_add_keyword'),
+                  ),
+                  h(
+                    'button',
+                    {
+                      style: S.miniBtn,
+                      onClick: function () {
+                        addItemAt(rule.id, termEdit.path, 'wordlist')
+                      },
+                    },
+                    t('rules_add_wordlist'),
+                  ),
+                  h(
+                    'button',
+                    {
+                      style: S.miniBtn,
+                      onClick: function () {
+                        addItemAt(rule.id, termEdit.path, 'wildcard')
+                      },
+                    },
+                    t('rules_add_wildcard'),
+                  ),
+                ),
+                h(
+                  'div',
+                  { style: S.editRow },
+                  h('button', { style: S.btn, onClick: function () { setTermEdit(null) } }, t('rules_close')),
+                ),
+              ),
+              function () {
+                setTermEdit(null)
               },
-            ),
-            rateMode === 'none'
-              ? null
-              : h('input', {
-                  type: 'number',
-                  min: 0,
-                  style: Object.assign({}, S.smallInput, { width: 64 }),
-                  value: minValue,
-                  onChange: function (event) {
-                    var raw = event.target.value.trim()
-                    var value = raw === '' ? null : Number(raw)
-                    patchRule(rule.id, { rate: Object.assign({}, rate, { min: value }) })
-                  },
-                }),
-            rateMode === 'none' ? null : h('span', { style: S.editLabel }, '~'),
-            rateMode === 'none'
-              ? null
-              : h('input', {
-                  type: 'number',
-                  min: 0,
-                  style: Object.assign({}, S.smallInput, { width: 64 }),
-                  value: maxValue,
-                  placeholder: rateMode === 'percent' ? '100' : '∞',
-                  onChange: function (event) {
-                    var raw = event.target.value.trim()
-                    var value = raw === '' ? null : Number(raw)
-                    patchRule(rule.id, { rate: Object.assign({}, rate, { max: value }) })
-                  },
-                }),
-          )
+            )
+          }
+
+          function renderGroupModal() {
+            if (!groupEdit || groupEdit.ruleId !== rule.id) return null
+            var node = nodeAt(rule.expr, groupEdit.path)
+            if (!node || (node.type !== 'and' && node.type !== 'or')) return null
+            return modalBox(
+              t('rules_group_edit'),
+              h(
+                'div',
+                {},
+                h(
+                  'div',
+                  { style: S.editRow },
+                  h('span', { style: S.editLabel }, t('rules_group_title')),
+                  h(
+                    'button',
+                    {
+                      style: node.type === 'and' ? S.btnPrimary : S.btn,
+                      onClick: function () {
+                        setGroupType(rule.id, groupEdit.path, 'and')
+                      },
+                    },
+                    t('rules_and'),
+                  ),
+                  h(
+                    'button',
+                    {
+                      style: node.type === 'or' ? S.btnPrimary : S.btn,
+                      onClick: function () {
+                        setGroupType(rule.id, groupEdit.path, 'or')
+                      },
+                    },
+                    t('rules_or'),
+                  ),
+                ),
+                h('p', { style: S.ruleHint }, t('rules_add_into')),
+                h(
+                  'div',
+                  { style: S.addRow },
+                  h(
+                    'button',
+                    {
+                      style: S.miniBtn,
+                      onClick: function () {
+                        addChildAt(rule.id, groupEdit.path, blankTerm)
+                      },
+                    },
+                    t('rules_add_term'),
+                  ),
+                  h(
+                    'button',
+                    {
+                      style: S.miniBtn,
+                      onClick: function () {
+                        addChildAt(rule.id, groupEdit.path, function () {
+                          return { type: 'or', children: [blankTerm(), blankTerm()] }
+                        })
+                      },
+                    },
+                    t('rules_add_group'),
+                  ),
+                  h(
+                    'button',
+                    {
+                      style: S.miniBtn,
+                      onClick: function () {
+                        addChildAt(rule.id, groupEdit.path, function () {
+                          return { type: 'and', children: [blankTerm()] }
+                        })
+                      },
+                    },
+                    t('rules_add_paren'),
+                  ),
+                ),
+                h(
+                  'div',
+                  { style: S.editRow },
+                  h(
+                    'button',
+                    {
+                      style: S.dangerBtn,
+                      onClick: function () {
+                        dropNodeAt(rule.id, groupEdit.path)
+                        setGroupEdit(null)
+                      },
+                    },
+                    t('rules_remove_group'),
+                  ),
+                  h('button', { style: S.btn, onClick: function () { setGroupEdit(null) } }, t('rules_close')),
+                ),
+              ),
+              function () {
+                setGroupEdit(null)
+              },
+            )
+          }
+
+          function renderItemModal() {
+            if (!itemEdit || itemEdit.ruleId !== rule.id) return null
+            var draft = itemEdit.draft
+            return modalBox(
+              t('rules_item_edit'),
+              h(
+                'div',
+                {},
+                h('div', { style: S.editRow }, h('span', { style: S.editLabel }, itemKindLabel(draft))),
+                draft.kind === 'keyword'
+                  ? h('input', {
+                      style: Object.assign({}, S.smallInput, { minWidth: 260 }),
+                      value: draft.text || '',
+                      onChange: function (event) {
+                        setItemEdit(
+                          Object.assign({}, itemEdit, {
+                            draft: Object.assign({}, itemEdit.draft, { text: event.target.value }),
+                          }),
+                        )
+                      },
+                    })
+                  : draft.kind === 'wordlist'
+                    ? h('input', {
+                        style: Object.assign({}, S.smallInput, { minWidth: 300 }),
+                        placeholder: t('rules_words_hint'),
+                        value: (draft.words || []).join(','),
+                        onChange: function (event) {
+                          setItemEdit(
+                            Object.assign({}, itemEdit, {
+                              draft: Object.assign({}, itemEdit.draft, {
+                                words: event.target.value
+                                  .split(',')
+                                  .map(function (word) {
+                                    return word.trim()
+                                  })
+                                  .filter(function (word) {
+                                    return word !== ''
+                                  }),
+                              }),
+                            }),
+                          )
+                        },
+                      })
+                    : h(
+                        'div',
+                        { style: S.editRow },
+                        h('input', {
+                          type: 'number',
+                          min: 0,
+                          style: Object.assign({}, S.smallInput, { width: 64 }),
+                          value: draft.min,
+                          onChange: function (event) {
+                            setItemEdit(
+                              Object.assign({}, itemEdit, {
+                                draft: Object.assign({}, itemEdit.draft, {
+                                  min: Number(event.target.value) || 0,
+                                }),
+                              }),
+                            )
+                          },
+                        }),
+                        h('span', { style: S.editLabel }, '~'),
+                        h('input', {
+                          type: 'number',
+                          min: 0,
+                          style: Object.assign({}, S.smallInput, { width: 64 }),
+                          value: draft.max == null ? '' : draft.max,
+                          placeholder: '∞',
+                          onChange: function (event) {
+                            var raw = event.target.value.trim()
+                            setItemEdit(
+                              Object.assign({}, itemEdit, {
+                                draft: Object.assign({}, itemEdit.draft, {
+                                  max: raw === '' ? null : Number(raw) || 0,
+                                }),
+                              }),
+                            )
+                          },
+                        }),
+                      ),
+                h(
+                  'div',
+                  { style: S.editRow },
+                  h(
+                    'button',
+                    {
+                      style: S.btnPrimary,
+                      onClick: function () {
+                        patchItemAt(itemEdit.ruleId, itemEdit.path, itemEdit.index, itemEdit.draft)
+                        setItemEdit(null)
+                      },
+                    },
+                    t('rules_ok'),
+                  ),
+                  h('button', { style: S.btn, onClick: function () { setItemEdit(null) } }, t('rules_close')),
+                ),
+              ),
+              function () {
+                setItemEdit(null)
+              },
+            )
+          }
 
           var head = h(
             'div',
             { style: S.editRow },
             h('span', { style: S.editLabel }, t('rules_tag')),
             h('input', {
-              style: Object.assign({}, S.smallInput, { minWidth: 160 }),
+              style: Object.assign({}, S.smallInput, { minWidth: 150 }),
               value: rule.tag || '',
               onChange: function (event) {
                 patchRule(rule.id, { tag: event.target.value })
@@ -2222,167 +2733,130 @@ window.__ModuleLoader__.load({
                 patchRule(rule.id, { severity: value })
               },
             ),
-          )
-
-          var hintRow = h(
-            'div',
-            { style: S.editRow },
-            h('span', { style: S.editLabel }, t('rules_hint_label')),
-            h('input', {
-              style: Object.assign({}, S.smallInput, { flex: 1, minWidth: 220 }),
-              value: rule.hint || '',
-              placeholder: t('rules_hint_placeholder'),
-              onChange: function (event) {
-                patchRule(rule.id, { hint: event.target.value })
+            h(
+              'button',
+              {
+                style: S.miniBtn,
+                onClick: function () {
+                  setSettingsOpen(!settingsOpen)
+                },
               },
-            }),
+              (settingsOpen ? '▾ ' : '▸ ') + t('rules_rule_settings'),
+            ),
           )
 
-          var wrapRow = h(
-            'div',
-            { style: S.editRow },
-            h('span', { style: S.editLabel }, t('rules_wrap')),
-            h('button', { style: S.miniBtn, onClick: function () { wrapTop(rule.id, 'and') } }, '+ ' + t('rules_and')),
-            h('button', { style: S.miniBtn, onClick: function () { wrapTop(rule.id, 'or') } }, '+ ' + t('rules_or')),
-          )
-
-          var excludeRow = h(
-            'div',
-            { style: S.editRow },
-            h('span', { style: S.editLabel }, t('rules_exclude')),
-            h('input', {
-              style: Object.assign({}, S.smallInput, { minWidth: 260 }),
-              placeholder: t('rules_exclude_hint'),
-              value: (rule.exclude || []).join('、'),
-              onChange: function (event) {
-                patchRule(rule.id, {
-                  exclude: event.target.value
-                    .split('、')
-                    .map(function (word) {
-                      return word.trim()
-                    })
-                    .filter(function (word) {
-                      return word !== ''
-                    }),
-                })
-              },
-            }),
-          )
-
-          var itemModal =
-            itemEdit && itemEdit.ruleId === rule.id
-              ? h(
+          var moreSettings = settingsOpen
+            ? h(
+                'div',
+                {},
+                h('p', { style: S.ruleHint }, t('rules_sev_help')),
+                h(
                   'div',
-                  { style: S.modalMask, onClick: function () { setItemEdit(null) } },
-                  h(
-                    'div',
-                    {
-                      style: S.modalBox,
-                      onClick: function (event) {
-                        event.stopPropagation()
-                      },
+                  { style: S.editRow },
+                  h('span', { style: S.editLabel }, t('rules_rate')),
+                  selectBox(
+                    'rate',
+                    rateMode,
+                    [
+                      { value: 'none', label: t('rules_rate_none') },
+                      { value: 'percent', label: t('rules_rate_by_percent') },
+                      { value: 'count', label: t('rules_rate_by_count') },
+                    ],
+                    function (value) {
+                      if (value === 'none') patchRule(rule.id, { rate: null })
+                      else if (value === 'percent')
+                        patchRule(rule.id, { rate: { kind: 'percent', min: null, max: 100 } })
+                      else patchRule(rule.id, { rate: { kind: 'count', min: null, max: null } })
                     },
-                    h('h3', { style: S.title }, t('rules_item_edit')),
-                    h('div', { style: S.editRow }, h('span', { style: S.editLabel }, itemKindLabel(itemEdit.draft))),
-                    itemEdit.draft.kind === 'keyword'
-                      ? h('input', {
-                          style: Object.assign({}, S.smallInput, { minWidth: 260 }),
-                          value: itemEdit.draft.text || '',
-                          onChange: function (event) {
-                            setItemEdit(
-                              Object.assign({}, itemEdit, {
-                                draft: Object.assign({}, itemEdit.draft, { text: event.target.value }),
-                              }),
-                            )
-                          },
-                        })
-                      : itemEdit.draft.kind === 'wordlist'
-                        ? h('input', {
-                            style: Object.assign({}, S.smallInput, { minWidth: 300 }),
-                            placeholder: t('rules_words_hint'),
-                            value: (itemEdit.draft.words || []).join(','),
-                            onChange: function (event) {
-                              setItemEdit(
-                                Object.assign({}, itemEdit, {
-                                  draft: Object.assign({}, itemEdit.draft, {
-                                    words: event.target.value
-                                      .split(',')
-                                      .map(function (word) {
-                                        return word.trim()
-                                      })
-                                      .filter(function (word) {
-                                        return word !== ''
-                                      }),
-                                  }),
-                                }),
-                              )
-                            },
-                          })
-                        : h(
-                            'div',
-                            { style: S.editRow },
-                            h('input', {
-                              type: 'number',
-                              min: 0,
-                              style: Object.assign({}, S.smallInput, { width: 64 }),
-                              value: itemEdit.draft.min,
-                              onChange: function (event) {
-                                setItemEdit(
-                                  Object.assign({}, itemEdit, {
-                                    draft: Object.assign({}, itemEdit.draft, { min: Number(event.target.value) || 0 }),
-                                  }),
-                                )
-                              },
-                            }),
-                            h('span', { style: S.editLabel }, '~'),
-                            h('input', {
-                              type: 'number',
-                              min: 0,
-                              style: Object.assign({}, S.smallInput, { width: 64 }),
-                              value: itemEdit.draft.max == null ? '' : itemEdit.draft.max,
-                              placeholder: '∞',
-                              onChange: function (event) {
-                                var raw = event.target.value.trim()
-                                setItemEdit(
-                                  Object.assign({}, itemEdit, {
-                                    draft: Object.assign({}, itemEdit.draft, {
-                                      max: raw === '' ? null : Number(raw) || 0,
-                                    }),
-                                  }),
-                                )
-                              },
-                            }),
-                          ),
-                    h(
-                      'div',
-                      { style: S.editRow },
-                      h(
-                        'button',
-                        {
-                          style: S.btnPrimary,
-                          onClick: function () {
-                            patchItemAt(itemEdit.ruleId, itemEdit.path, itemEdit.index, itemEdit.draft)
-                            setItemEdit(null)
-                          },
-                        },
-                        t('rules_ok'),
-                      ),
-                      h('button', { style: S.btn, onClick: function () { setItemEdit(null) } }, t('rules_close')),
-                    ),
                   ),
-                )
-              : null
+                  rateMode === 'none'
+                    ? null
+                    : h('input', {
+                        type: 'number',
+                        min: 0,
+                        style: Object.assign({}, S.smallInput, { width: 64 }),
+                        value: minValue,
+                        onChange: function (event) {
+                          var raw = event.target.value.trim()
+                          patchRule(rule.id, {
+                            rate: Object.assign({}, rate, { min: raw === '' ? null : Number(raw) }),
+                          })
+                        },
+                      }),
+                  rateMode === 'none' ? null : h('span', { style: S.editLabel }, '~'),
+                  rateMode === 'none'
+                    ? null
+                    : h('input', {
+                        type: 'number',
+                        min: 0,
+                        style: Object.assign({}, S.smallInput, { width: 64 }),
+                        value: maxValue,
+                        placeholder: rateMode === 'percent' ? '100' : '∞',
+                        onChange: function (event) {
+                          var raw = event.target.value.trim()
+                          patchRule(rule.id, {
+                            rate: Object.assign({}, rate, { max: raw === '' ? null : Number(raw) }),
+                          })
+                        },
+                      }),
+                ),
+                h(
+                  'div',
+                  { style: S.editRow },
+                  h('span', { style: S.editLabel }, t('rules_hint_label')),
+                  h('input', {
+                    style: Object.assign({}, S.smallInput, { flex: 1, minWidth: 220 }),
+                    value: rule.hint || '',
+                    placeholder: t('rules_hint_placeholder'),
+                    onChange: function (event) {
+                      patchRule(rule.id, { hint: event.target.value })
+                    },
+                  }),
+                ),
+                h(
+                  'div',
+                  { style: S.editRow },
+                  h('span', { style: S.editLabel }, t('rules_exclude')),
+                  h('input', {
+                    style: Object.assign({}, S.smallInput, { minWidth: 260 }),
+                    placeholder: t('rules_exclude_hint'),
+                    value: (rule.exclude || []).join('、'),
+                    onChange: function (event) {
+                      patchRule(rule.id, {
+                        exclude: event.target.value
+                          .split('、')
+                          .map(function (word) {
+                            return word.trim()
+                          })
+                          .filter(function (word) {
+                            return word !== ''
+                          }),
+                      })
+                    },
+                  }),
+                ),
+              )
+            : null
 
           return h(
             'div',
             { style: S.editBox },
             head,
-            h('p', { style: S.ruleHint }, t('rules_sev_help')),
-            excludeRow,
-            hintRow,
-            rateBox,
-            renderNode(rule.expr, []),
-            wrapRow,
+            moreSettings,
+            h('p', { style: S.ruleHint }, t('rules_workspace_hint')),
+            h(
+              'div',
+              { style: S.workspace },
+              h('div', { style: S.workspaceHead }, t('rules_workspace')),
+              h('div', { style: S.moduleBody }, renderNode(rule.expr, [], 0, null)),
+            ),
+            h(
+              'div',
+              { style: S.addRow },
+              h('button', { style: S.miniBtn, onClick: function () { addRootAt(rule.id, 'term') } }, t('rules_add_term')),
+              h('button', { style: S.miniBtn, onClick: function () { addRootAt(rule.id, 'group') } }, t('rules_add_group')),
+              h('button', { style: S.miniBtn, onClick: function () { addRootAt(rule.id, 'paren') } }, t('rules_add_paren')),
+            ),
             h(
               'div',
               { style: S.editRow },
@@ -2390,7 +2864,9 @@ window.__ModuleLoader__.load({
               h('button', { style: S.btn, onClick: cancelEdit }, t('rules_cancel')),
               h('button', { style: S.dangerBtn, onClick: function () { removeRule(rule.id) } }, t('rules_delete_rule')),
             ),
-            itemModal,
+            renderTermModal(),
+            renderGroupModal(),
+            renderItemModal(),
           )
         }
         var probeBox = h(
