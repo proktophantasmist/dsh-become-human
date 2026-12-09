@@ -247,3 +247,11 @@
 - 松手时走 `commitDragRef.current(drag, target)`：`insert = target.before ? target.index : target.index + 1`，`insert > from` 时减一，相同就不动；`item` 改 `setting.items`，`child` 改 `children`。
 - 拖动结束吞掉一次 `click`（`suppressClick`），免得松手又弹一次设置框。
 - 落点提示用 `dragHover` state 画 2px 亮线，不 marker 到 DOM 上，React 重渲染也不会乱。
+
+### 10.3 横着读的拼接区（0.14.1）
+
+- 根组（`rule.expr` 是 and/or 的那个容器）**不渲染括号**，工作区直接铺开它的 children，中间夹 `S.joinChip` 小胶囊写「且」或「或」。只有嵌套组才渲染成一对括号包住的内容，所以一眼就能看出层次，不再一层层往下套。
+- `addRootAt` 先 `ensureRootGroup(expr)`：根不是组就包一层，是组就用它本身，然后统一 `children.concat([新块])`。0.14.0 以前每次「+ 且/或组」「+ 括号」都把整个 expr 重新包一层，点几下就是三层套娃，主人截图里看不懂的就是这个。
+- 拖动事件一律 `event.stopPropagation()`：子块往父组冒泡会把 `dragRef` 改成「拖整组」，点到关键词卡却挪走了整组。真拖整组只能抓括号和连接词那块空白。
+- `data-axis` 全改 `'x'`，落点按卡片中线左右判前后。
+- 「括号」按钮和标题改叫「分组」，`rules_paren_title` 同步改。

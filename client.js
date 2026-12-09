@@ -232,18 +232,20 @@ window.__ModuleLoader__.load({
       rules_check_failed: '这条还过不了：{msg}',
       rules_compound: '这条是复合规则（且 / 或），先在界面外改，界面只认单条。',
       rules_workspace: '拼接工作区',
-      rules_workspace_hint: '按住卡片拖动换位置，点一下打开它的设置',
+      rules_workspace_hint: '从左往右读：块与块之间就是连接关系，括号里是一组。点卡片开设置，按住拖动换位置。',
       rules_add_term: '+ 关键词块',
       rules_add_group: '+ 且/或组',
-      rules_add_paren: '+ 括号',
+      rules_add_paren: '+ 分组',
       rules_term_title: '关键词块',
       rules_group_title: '且/或组',
-      rules_paren_title: '括号',
+      rules_paren_title: '分组',
       rules_rule_settings: '规则设置',
       rules_rule_settings_more: '标签 · 档位 · 频率 · 说明 · 排除词',
       rules_module_empty: '（还没有模块）',
+      rules_term_empty_hint: '点开填词',
       rules_term_edit: '关键词块设置',
       rules_group_edit: '且/或组设置',
+      rules_group_join: '这一组怎么拼',
       rules_add_into: '加进这一组',
       rules_remove_group: '删掉这一组',
       rules_remove_term: '删掉这一块',
@@ -443,18 +445,20 @@ window.__ModuleLoader__.load({
       rules_check_failed: 'Not ready yet: {msg}',
       rules_compound: 'Composite rule (and/or). Edit it outside the UI for now; the panel only handles single terms.',
       rules_workspace: 'Compose area',
-      rules_workspace_hint: 'Drag a card to reorder, click one to open its settings',
+      rules_workspace_hint: 'Read left to right: the chips between blocks are how they join, brackets hold a group. Click a card for settings, hold and drag to reorder.',
       rules_add_term: '+ keyword block',
       rules_add_group: '+ and/or group',
-      rules_add_paren: '+ brackets',
+      rules_add_paren: '+ group',
       rules_term_title: 'Keyword block',
       rules_group_title: 'And/or group',
-      rules_paren_title: 'Brackets',
+      rules_paren_title: 'Group',
       rules_rule_settings: 'Rule settings',
       rules_rule_settings_more: 'tag · level · rate · note · exclude words',
       rules_module_empty: '(empty)',
+      rules_term_empty_hint: 'click to fill',
       rules_term_edit: 'Keyword block settings',
       rules_group_edit: 'And/or group settings',
+      rules_group_join: 'How this group joins',
       rules_add_into: 'Add into this group',
       rules_remove_group: 'Delete this group',
       rules_remove_term: 'Delete this block',
@@ -808,7 +812,10 @@ window.__ModuleLoader__.load({
       },
       workspace: {
         display: 'flex',
-        flexDirection: 'column',
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        alignContent: 'flex-start',
         gap: 8,
         padding: 10,
         marginTop: 8,
@@ -837,6 +844,28 @@ window.__ModuleLoader__.load({
         marginLeft: 8,
         paddingLeft: 10,
         borderLeft: '2px solid var(--dsw-alias-border-l3)',
+      },
+      groupInline: {
+        display: 'inline-flex',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 4,
+        padding: '3px 6px',
+        border: '1px solid var(--dsw-alias-border-l3)',
+        borderRadius: '10px',
+        background: 'color-mix(in srgb, var(--dsw-alias-bg-l1) 60%, transparent)',
+        cursor: 'pointer',
+      },
+      joinChip: {
+        fontSize: 11,
+        lineHeight: '16px',
+        padding: '0 6px',
+        margin: '0 2px',
+        borderRadius: '999px',
+        color: 'var(--dsw-alias-label-secondary)',
+        background: 'color-mix(in srgb, var(--dsw-alias-border-l3) 50%, transparent)',
+        userSelect: 'none',
+        flex: 'none',
       },
       branch: { display: 'flex', alignItems: 'flex-start', gap: 6, marginBottom: 2 },
       arrowPad: {
@@ -1899,22 +1928,24 @@ window.__ModuleLoader__.load({
           })
         }
 
-        /** 顶层加模块：根是单块就包成组，根是组就直接追加。 */
+        /** 顶层容器：根不是组就包一层，保证「往顶层加」永远只加一层，不套娃。 */
+        function ensureRootGroup(expr) {
+          if (!expr) return { type: 'and', children: [] }
+          if (expr.type === 'and' || expr.type === 'or') return expr
+          return { type: 'and', children: [expr] }
+        }
+
+        /** 顶层加模块：一律追加进同一个根组，不把旧内容重新包一遍。 */
         function addRootAt(id, kind) {
           patchExpr(id, function (expr) {
-            if (kind === 'term') {
-              if (!expr || expr.type === 'term') {
-                return { type: 'and', children: [expr || blankTerm(), blankTerm()] }
-              }
-              return Object.assign({}, expr, { children: (expr.children || []).concat([blankTerm()]) })
-            }
-            if (kind === 'group') {
-              return {
-                type: 'and',
-                children: [expr || blankTerm(), { type: 'or', children: [blankTerm(), blankTerm()] }],
-              }
-            }
-            return { type: 'and', children: [expr || blankTerm()] }
+            var root = ensureRootGroup(expr)
+            var child =
+              kind === 'term'
+                ? blankTerm()
+                : kind === 'group'
+                  ? { type: 'or', children: [blankTerm(), blankTerm()] }
+                  : { type: 'and', children: [blankTerm()] }
+            return Object.assign({}, root, { children: (root.children || []).concat([child]) })
           })
         }
 
@@ -2224,7 +2255,7 @@ window.__ModuleLoader__.load({
               'data-drop': level,
               'data-path': parentPath.join('.'),
               'data-index': index,
-              'data-axis': 'y',
+              'data-axis': 'x',
             }
           }
 
@@ -2255,9 +2286,9 @@ window.__ModuleLoader__.load({
           function renderTerm(node, path, index, parentPath) {
             var setting = settingOf(node)
             var items = setting.items || []
-            var summary = items.length ? items.map(itemSummary).join(' → ') : t('rules_module_empty')
+            var summary = items.length ? items.map(itemSummary).join(' → ') : t('rules_term_empty_hint')
             var style = Object.assign({}, S.moduleCard, S.moduleCardX)
-            if (parentPath) Object.assign(style, dropStyle('child', parentPath, index, 'y'))
+            if (parentPath) Object.assign(style, dropStyle('child', parentPath, index, 'x'))
             return h(
               'div',
               Object.assign(
@@ -2265,11 +2296,13 @@ window.__ModuleLoader__.load({
                   key: 'term-' + path.join('.'),
                   style: style,
                   title: t('rules_drag_hint'),
-                  onClick: function () {
+                  onClick: function (event) {
+                    event.stopPropagation()
                     setTermEdit({ ruleId: rule.id, path: path.slice() })
                   },
                   onPointerDown: parentPath
                     ? function (event) {
+                        event.stopPropagation()
                         beginDrag(event, 'child', parentPath, index || 0)
                       }
                     : undefined,
@@ -2300,53 +2333,38 @@ window.__ModuleLoader__.load({
 
           function renderGroup(node, path, index, parentPath) {
             var kids = node.children || []
-            var single = kids.length <= 1
-            var label = single ? t('rules_paren_title') : node.type === 'or' ? t('rules_or') : t('rules_and')
-            var style = Object.assign({}, S.groupBox)
-            if (parentPath) Object.assign(style, dropStyle('child', parentPath, index, 'y'))
+            var joinText = node.type === 'or' ? t('rules_or') : t('rules_and')
+            var style = Object.assign({}, S.groupInline)
+            if (parentPath) Object.assign(style, dropStyle('child', parentPath, index, 'x'))
             var body = []
             kids.forEach(function (child, i) {
-              if (i > 0) {
-                body.push(
-                  h(
-                    'div',
-                    { key: 'join' + i, style: S.arrowPad },
-                    node.type === 'or' ? t('rules_or') : t('rules_and'),
-                  ),
-                )
-              }
+              if (i > 0) body.push(h('span', { key: 'join' + i, style: S.joinChip }, joinText))
               body.push(renderNode(child, path.concat([i]), i, path))
             })
+            function openGroup(event) {
+              event.stopPropagation()
+              setGroupEdit({ ruleId: rule.id, path: path.slice() })
+            }
             return h(
               'div',
               Object.assign(
                 {
                   key: 'group-' + path.join('.'),
                   style: style,
-                },
-                dataProps('child', parentPath, index),
-              ),
-              h(
-                'div',
-                {
-                  style: S.groupHead,
+                  title: t('rules_group_title'),
+                  onClick: openGroup,
                   onPointerDown: parentPath
                     ? function (event) {
+                        event.stopPropagation()
                         beginDrag(event, 'child', parentPath, index || 0)
                       }
                     : undefined,
-                  onClick: function () {
-                    setGroupEdit({ ruleId: rule.id, path: path.slice() })
-                  },
                 },
-                h('span', { style: S.bracket }, '（'),
-                h('span', { style: S.editLabel }, label),
-                h('span', { style: S.bracket }, '）'),
-                h('span', { style: S.moduleMeta }, t('rules_drag_hint')),
+                dataProps('child', parentPath, index),
               ),
-              body.length
-                ? h('div', { style: S.moduleBody }, body)
-                : h('div', { style: S.dropHint }, t('rules_module_empty')),
+              h('span', { style: S.bracket }, '（'),
+              body.length ? body : h('span', { style: S.dropHint }, t('rules_module_empty')),
+              h('span', { style: S.bracket }, '）'),
             )
           }
 
@@ -2523,7 +2541,7 @@ window.__ModuleLoader__.load({
                 h(
                   'div',
                   { style: S.editRow },
-                  h('span', { style: S.editLabel }, t('rules_group_title')),
+                  h('span', { style: S.editLabel }, t('rules_group_join')),
                   h(
                     'button',
                     {
@@ -2710,6 +2728,21 @@ window.__ModuleLoader__.load({
             )
           }
 
+          function workspaceBody() {
+            var root = rule.expr
+            if (!root) return h('span', { style: S.dropHint }, t('rules_module_empty'))
+            if (root.type !== 'and' && root.type !== 'or') return renderNode(root, [], 0, null)
+            var kids = root.children || []
+            if (!kids.length) return h('span', { style: S.dropHint }, t('rules_module_empty'))
+            var joinText = root.type === 'or' ? t('rules_or') : t('rules_and')
+            var out = []
+            kids.forEach(function (child, i) {
+              if (i > 0) out.push(h('span', { key: 'wjoin' + i, style: S.joinChip }, joinText))
+              out.push(renderNode(child, [i], i, []))
+            })
+            return out
+          }
+
           var head = h(
             'div',
             { style: S.editRow },
@@ -2847,8 +2880,7 @@ window.__ModuleLoader__.load({
             h(
               'div',
               { style: S.workspace },
-              h('div', { style: S.workspaceHead }, t('rules_workspace')),
-              h('div', { style: S.moduleBody }, renderNode(rule.expr, [], 0, null)),
+              workspaceBody(),
             ),
             h(
               'div',
