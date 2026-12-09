@@ -2453,8 +2453,11 @@ window.__ModuleLoader__.load({
             return (node && node.setting) || {}
           }
 
-          function termMeta(setting) {
-            var dir = setting.direction === 'exclude' ? t('rules_dir_exclude') : t('rules_dir_include')
+          function termDir(setting) {
+            return setting.direction === 'exclude' ? t('rules_dir_exclude') : t('rules_dir_include')
+          }
+
+          function termPos(setting) {
             var posKey =
               {
                 anywhere: 'rules_pos_all',
@@ -2462,7 +2465,7 @@ window.__ModuleLoader__.load({
                 sentenceTail: 'rules_pos_tail',
                 boundary: 'rules_pos_boundary',
               }[setting.position || 'anywhere'] || 'rules_pos_all'
-            return dir + ' · ' + t(posKey)
+            return t(posKey)
           }
 
           function dropStyle(level, path, index, axis) {
@@ -2532,9 +2535,10 @@ window.__ModuleLoader__.load({
               body = h(
                 'div',
                 { style: S.moduleHead },
+                h('span', { style: S.moduleMeta }, termDir(setting)),
                 h('span', { style: S.moduleKind }, t('rules_term_title')),
                 h('span', { style: S.moduleSummary }, summary),
-                h('span', { style: S.moduleMeta }, termMeta(setting)),
+                h('span', { style: S.moduleMeta }, termPos(setting)),
               )
             }
             return h(
