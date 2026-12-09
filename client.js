@@ -47,7 +47,9 @@ window.__ModuleLoader__.load({
       thoughtflow_title: '思考总纲',
       thoughtflow_intro: '这段正文原样注进系统提示词，位置在人设卡之前。改它就是改流程，改完点保存，下一轮说话就用新的。',
       thoughtflow_body_title: '总纲正文',
-      thoughtflow_body_hint: '整份原样注入。规则锚点那两行要留着，保存时缺了会拦住。',
+      thoughtflow_body_hint: '锚点两行之间留空就好，规则内容在下面那框，保存时填回锚点里。',
+      reload_title: '重新从磁盘读一遍，两个框里没保存的改动都会丢',
+      save_title: '把两个框的内容写回文件，锚点之间用规则段那框',
       thoughtflow_anchor_hint: '正文里必须保留 <!-- BEGIN sansan:rules --> 和 <!-- END sansan:rules --> 这两行标记，它们圈出规则段的位置。',
       thoughtflow_anchor_missing: '正文里找不到规则锚点，要保留 BEGIN / END 这两行标记才能存。',
       thoughtflow_rules_title: '规则段',
@@ -55,6 +57,7 @@ window.__ModuleLoader__.load({
       thoughtflow_rules_hint: '改这里等于接管生成结果，点「恢复生成」才会按当前规则表重拼一遍。',
       thoughtflow_rules_regenerate: '恢复生成',
       thoughtflow_rules_regenerated: '规则段已按当前规则表重拼，点保存才写回去。',
+      thoughtflow_rules_autofill: '锚点里原来是空的，先照当前规则表铺了一份；点保存才会写进文件。',
       thoughtflow_rules_empty: '规则段空着的话，审稿这一段就等于没有，先补上。',
 
       prompt_title: '改稿提示词',
@@ -271,7 +274,9 @@ window.__ModuleLoader__.load({
       thoughtflow_title: 'Thought flow',
       thoughtflow_intro: 'Injected verbatim into the system prompt, ahead of the persona card.',
       thoughtflow_body_title: 'Body',
-      thoughtflow_body_hint: 'Injected as a whole. Keep the two rule-anchor lines or saving is blocked.',
+      thoughtflow_body_hint: 'Leave the two anchor lines empty between them; the rules live in the box below and are filled back on save.',
+      reload_title: 'Re-read from disk; unsaved edits in both boxes are lost',
+      save_title: 'Write both boxes back to the file, using the rules box between the anchors',
       thoughtflow_anchor_hint: 'The body must keep <!-- BEGIN sansan:rules --> and <!-- END sansan:rules -->; they mark where the rules block lives.',
       thoughtflow_anchor_missing: 'No rule anchor in the body. Keep both BEGIN and END lines to save.',
       thoughtflow_rules_title: 'Rules block',
@@ -279,6 +284,7 @@ window.__ModuleLoader__.load({
       thoughtflow_rules_hint: 'Editing here overrides the generation. Use "Regenerate" to rebuild from the current rules.',
       thoughtflow_rules_regenerate: 'Regenerate',
       thoughtflow_rules_regenerated: 'Rules block rebuilt from the current table; save to write it back.',
+      thoughtflow_rules_autofill: 'The anchor was empty, so a block was laid out from the current table; save to write it in.',
       thoughtflow_rules_empty: 'An empty rules block means no review section; fill it in first.',
 
       prompt_title: 'Rewrite prompt',
@@ -1213,13 +1219,18 @@ window.__ModuleLoader__.load({
         var setError = errorState[1]
 
         var ready = snap !== null
-        var dirty = ready && (body !== snap.text || rules !== snap.rules)
+        var dirty = ready && (body !== snap.body || rules !== snap.rules)
         var anchorOk = hasAnchor(body)
 
         function adopt(data) {
           setSnap(data)
-          setBody(data.text || '')
-          setRules(data.rules || '')
+          setBody(data.body != null ? data.body : data.text || '')
+          var next = data.rules || ''
+          if (!next && data.hasAnchor !== false && data.defaultRules) {
+            next = data.defaultRules
+            setNotice(t('thoughtflow_rules_autofill'))
+          }
+          setRules(next)
         }
 
         function load() {
@@ -1362,12 +1373,13 @@ window.__ModuleLoader__.load({
             h(
               'div',
               { style: { display: 'flex', gap: 8, alignItems: 'center' } },
-              h('button', { style: S.btn, onClick: reload, disabled: busy }, t('reload')),
+              h('button', { style: S.btn, onClick: reload, title: t('reload_title'), disabled: busy }, t('reload')),
               h(
                 'button',
                 {
                   style: dirty ? S.btnPrimary : S.btn,
                   onClick: save,
+                  title: t('save_title'),
                   disabled: busy || !dirty || body.trim() === '',
                 },
                 busy ? t('saving') : t('save'),
