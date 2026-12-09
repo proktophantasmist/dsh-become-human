@@ -164,7 +164,7 @@ window.__ModuleLoader__.load({
       rules_item_keyword: '关键词',
       rules_item_wordlist: '词表',
       rules_item_wildcard: '通配符',
-      rules_words_hint: '逗号分隔，命中任一个',
+      rules_words_hint: '一行一个词，命中任一个',
       rules_and: '且',
       rules_or: '或',
       rules_add_branch: '+ 加一块',
@@ -225,7 +225,7 @@ window.__ModuleLoader__.load({
       rules_preview_hint: '同一个标签的规则拼在一起，整段复制去替换提示词里的规则区。',
       rules_preview_failed: '生成不了：{msg}',
       rules_exclude: '排除词',
-      rules_exclude_hint: '句子里有这些词就放过，用、隔开',
+      rules_exclude_hint: '一行一个词，句子里出现就放过',
       rules_apply: '写入两份提示词',
       rules_applied: '写好了：{names}',
       rules_apply_failed: '写不进去：{msg}',
@@ -380,7 +380,7 @@ window.__ModuleLoader__.load({
       rules_item_keyword: 'keyword',
       rules_item_wordlist: 'word list',
       rules_item_wildcard: 'wildcard',
-      rules_words_hint: 'comma separated, any one hits',
+      rules_words_hint: 'one word per line, any one hits',
       rules_and: 'and',
       rules_or: 'or',
       rules_add_branch: '+ add block',
@@ -441,7 +441,7 @@ window.__ModuleLoader__.load({
       rules_preview_hint: 'Rules sharing a tag are grouped together. Copy the block into the prompt rule section.',
       rules_preview_failed: 'Cannot generate: {msg}',
       rules_exclude: 'Exclude words',
-      rules_exclude_hint: 'Skip a sentence containing any of these; separate with 、',
+      rules_exclude_hint: 'one word per line; a sentence with any of them is let go',
       rules_apply: 'Write into both prompts',
       rules_applied: 'Written: {names}',
       rules_apply_failed: 'Cannot write: {msg}',
@@ -772,6 +772,22 @@ window.__ModuleLoader__.load({
         color: 'var(--dsw-alias-label-primary)',
         fontSize: 12,
         fontFamily: 'inherit',
+      },
+      wordArea: {
+        flex: 1,
+        minWidth: 260,
+        minHeight: 104,
+        padding: '6px 8px',
+        borderRadius: 'var(--dsw-radius-sm)',
+        border: '1px solid var(--dsw-alias-border-l3)',
+        background: 'var(--dsw-alias-bg-layer-2)',
+        color: 'var(--dsw-alias-label-primary)',
+        fontSize: 12,
+        fontFamily: 'inherit',
+        lineHeight: 1.7,
+        resize: 'vertical',
+        overflowY: 'auto',
+        whiteSpace: 'pre',
       },
       tagBtn: {
         padding: '2px 8px',
@@ -2012,6 +2028,35 @@ window.__ModuleLoader__.load({
         }
 
         /** 把 token 串解析回表达式树，顺手把语法问题攒成 errors。 */
+        /** 发出去之前把多行框里留下的空行收干净。 */
+        function cleanRule(rule) {
+          var next = Object.assign({}, rule)
+          if (Array.isArray(next.exclude)) {
+            next.exclude = next.exclude
+              .map(function (word) {
+                return String(word == null ? '' : word).trim()
+              })
+              .filter(function (word) {
+                return word !== ''
+              })
+          }
+          return next
+        }
+
+        /** 这个关键词块里有没有真词（关键词或词表），光有通配符不算。 */
+        function termHasWord(setting) {
+          var items = (setting && setting.items) || []
+          return items.some(function (item) {
+            if (!item) return false
+            if (item.kind === 'keyword') return String(item.text == null ? '' : item.text).trim() !== ''
+            if (item.kind === 'wordlist')
+              return (item.words || []).some(function (word) {
+                return String(word == null ? '' : word).trim() !== ''
+              })
+            return false
+          })
+        }
+
         /** 只看积木串的骨架，一次把结构上的问题全挑出来，不因为头一处断了就停。 */
         function checkTokens(tokens) {
           var errors = []
@@ -2062,6 +2107,13 @@ window.__ModuleLoader__.load({
             else errors.push('末尾空着')
           }
           while (stack.length) errors.push('第 ' + (stack.pop() + 1) + ' 块的左括号没配上右括号')
+          var hasTerm = false
+          for (var j = 0; j < tokens.length; j += 1) {
+            if (tokens[j].kind !== 'term') continue
+            hasTerm = true
+            if (!termHasWord(tokens[j].setting)) errors.push('第 ' + (j + 1) + ' 块里没有词')
+          }
+          if (!hasTerm && tokens.length) errors.push('这条规则里没有关键词块')
           return errors
         }
 
@@ -2239,7 +2291,7 @@ window.__ModuleLoader__.load({
             setNotice(fill(t('rules_check_failed'), 'msg', parsed.errors.join('\n')))
             return
           }
-          var nextRule = Object.assign({}, rule, { expr: parsed.expr })
+          var nextRule = cleanRule(Object.assign({}, rule, { expr: parsed.expr }))
           replaceRule(rule.id, nextRule)
           setEditingId(null)
           setBackup(null)
@@ -2305,10 +2357,11 @@ window.__ModuleLoader__.load({
         function saveAll() {
           setBusy(true)
           setNotice('')
+          var outgoing = rules.map(cleanRule)
           fetch(API_RULES, {
             method: 'POST',
             headers: { 'content-type': 'application/json', accept: 'application/json' },
-            body: JSON.stringify({ rules: rules }),
+            body: JSON.stringify({ rules: outgoing }),
           })
             .then(function (res) {
               return res.json()
@@ -2316,7 +2369,7 @@ window.__ModuleLoader__.load({
             .then(function (body) {
               setBusy(false)
               if (!body.ok) throw new Error(body.error || 'save failed')
-              setSaved(rules)
+              setSaved(outgoing)
               setNotice(fill(t('rules_saved'), 'ms', body.ms))
             })
             .catch(function (err) {
@@ -2705,22 +2758,18 @@ window.__ModuleLoader__.load({
                       },
                     })
                   : draft.kind === 'wordlist'
-                    ? h('input', {
-                        style: Object.assign({}, S.smallInput, { minWidth: 300 }),
+                    ? h('textarea', {
+                        style: S.wordArea,
                         placeholder: t('rules_words_hint'),
-                        value: (draft.words || []).join(','),
+                        value: (draft.words || []).join('\n'),
                         onChange: function (event) {
+                          var rows = event.target.value.split('\n')
                           setItemEdit(
                             Object.assign({}, itemEdit, {
                               draft: Object.assign({}, itemEdit.draft, {
-                                words: event.target.value
-                                  .split(',')
-                                  .map(function (word) {
-                                    return word.trim()
-                                  })
-                                  .filter(function (word) {
-                                    return word !== ''
-                                  }),
+                                words: rows.filter(function (word, idx) {
+                                  return word.trim() !== '' || idx === rows.length - 1
+                                }),
                               }),
                             }),
                           )
@@ -2771,7 +2820,23 @@ window.__ModuleLoader__.load({
                     {
                       style: S.btnPrimary,
                       onClick: function () {
-                        patchTermItem(itemEdit.termIndex, itemEdit.index, itemEdit.draft)
+                        var draft = itemEdit.draft
+                        if (draft.kind === 'wordlist') {
+                          draft = Object.assign({}, draft, {
+                            words: (draft.words || [])
+                              .map(function (word) {
+                                return String(word == null ? '' : word).trim()
+                              })
+                              .filter(function (word) {
+                                return word !== ''
+                              }),
+                          })
+                        } else if (draft.kind === 'keyword') {
+                          draft = Object.assign({}, draft, {
+                            text: String(draft.text == null ? '' : draft.text).trim(),
+                          })
+                        }
+                        patchTermItem(itemEdit.termIndex, itemEdit.index, draft)
                         setItemEdit(null)
                       },
                     },
@@ -2900,20 +2965,16 @@ window.__ModuleLoader__.load({
                   'div',
                   { style: S.editRow },
                   h('span', { style: S.editLabel }, t('rules_exclude')),
-                  h('input', {
-                    style: Object.assign({}, S.smallInput, { minWidth: 260 }),
+                  h('textarea', {
+                    style: S.wordArea,
                     placeholder: t('rules_exclude_hint'),
-                    value: (rule.exclude || []).join('、'),
+                    value: (rule.exclude || []).join('\n'),
                     onChange: function (event) {
+                      var rows = event.target.value.split('\n')
                       patchRule(rule.id, {
-                        exclude: event.target.value
-                          .split('、')
-                          .map(function (word) {
-                            return word.trim()
-                          })
-                          .filter(function (word) {
-                            return word !== ''
-                          }),
+                        exclude: rows.filter(function (word, idx) {
+                          return word.trim() !== '' || idx === rows.length - 1
+                        }),
                       })
                     },
                   }),
@@ -3243,4 +3304,5 @@ window.__ModuleLoader__.load({
     return module.exports
   },
 })
+
 
