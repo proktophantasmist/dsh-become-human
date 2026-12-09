@@ -2069,12 +2069,15 @@ window.__ModuleLoader__.load({
         function addRule() {
           var id = 'custom-' + Date.now().toString(36)
           var tag = t('rules_new_name')
-          setRules(
-            rules.concat([{ id: id, tag: tag, severity: 'yellow', hint: '', rate: null, expr: blankTerm() }]),
-          )
+          var fresh = { id: id, tag: tag, severity: 'yellow', hint: '', rate: null, expr: blankTerm() }
+          setRules(rules.concat([fresh]))
           setEditingId(id)
           setBackup(null)
           setNotice('')
+          setSettingsOpen(false)
+          setTermEdit(null)
+          setItemEdit(null)
+          setTokenList(flattenExpr(fresh.expr, true, makeToken))
         }
 
         function openPreview() {
@@ -2864,7 +2867,6 @@ window.__ModuleLoader__.load({
               h('button', { style: S.dangerBtn, onClick: function () { removeRule(rule.id) } }, t('rules_delete_rule')),
             ),
             renderTermModal(),
-            renderGroupModal(),
             renderItemModal(),
           )
         }
