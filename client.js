@@ -886,6 +886,13 @@ window.__ModuleLoader__.load({
         boxShadow: '0 1px 2px rgba(0,0,0,0.06)',
       },
       tokenCardTerm: { padding: '6px 8px' },
+      tokenIndex: {
+        fontSize: 10,
+        lineHeight: '12px',
+        color: 'var(--dsw-alias-label-tertiary, #98a0ab)',
+        fontVariantNumeric: 'tabular-nums',
+        marginRight: 2,
+      },
       joinChipBig: {
         fontSize: 12,
         lineHeight: '18px',
@@ -2001,10 +2008,13 @@ window.__ModuleLoader__.load({
           function fail(msg) {
             if (errors.indexOf(msg) < 0) errors.push(msg)
           }
+          function posOf(pos) {
+            return pos >= tokens.length ? '末尾' : '第 ' + (pos + 1) + ' 块'
+          }
           function parseItem() {
             var tk = tokens[i]
             if (!tk) {
-              fail('末尾还缺一个块')
+              fail('末尾空着')
               return null
             }
             if (tk.kind === 'term') {
@@ -2012,16 +2022,22 @@ window.__ModuleLoader__.load({
               return { type: 'term', setting: tk.setting || blankSetting() }
             }
             if (tk.kind === 'paren') {
+              var start = i
               i += 1
               var inner = parseExpr(true)
+              if (!inner) {
+                fail('第 ' + (start + 1) + ' 块的括号里空着')
+                return null
+              }
               if (!tokens[i] || tokens[i].kind !== 'close') {
-                fail('这个左括号没有配上右括号')
+                fail('第 ' + (start + 1) + ' 块的左括号没配上右括号')
                 return inner
               }
               i += 1
               return inner
             }
-            fail('这里该放一个关键词块或者左括号')
+            if (tk.kind === 'close') fail('第 ' + (i + 1) + ' 块的右括号没配上左括号')
+            else fail('第 ' + (i + 1) + ' 块多了一个连接词')
             return null
           }
           function parseExpr(inParen) {
@@ -2033,7 +2049,7 @@ window.__ModuleLoader__.load({
               var tk = tokens[i]
               if (!tk) break
               if (tk.kind === 'close') {
-                if (!inParen) fail('这个右括号没有配上左括号')
+                if (!inParen) fail('第 ' + (i + 1) + ' 块的右括号没配上左括号')
                 break
               }
               if (tk.kind === 'join') {
@@ -2044,7 +2060,7 @@ window.__ModuleLoader__.load({
                 items.push(next)
                 continue
               }
-              fail('两个块之间缺一个「且」或者「或」')
+              fail('第 ' + (i + 1) + ' 块前面没有连接词')
               var loose = parseItem()
               if (!loose) break
               items.push(loose)
@@ -2054,7 +2070,7 @@ window.__ModuleLoader__.load({
             joins.forEach(function (jt) {
               if (jt !== joins[0]) mixed = true
             })
-            if (mixed) fail('同一层里不能既用「且」又用「或」，拆开用括号分组')
+            if (mixed) fail('同一层里混着「且」和「或」')
             return { type: joins[0] || 'and', children: items }
           }
           if (!tokens.length) {
@@ -2062,7 +2078,7 @@ window.__ModuleLoader__.load({
             return { expr: null, errors: errors }
           }
           var expr = parseExpr(false)
-          if (i < tokens.length) fail('后面还有多余的东西，检查一下括号')
+          if (i < tokens.length) fail(posOf(i) + ' 之后多出来内容')
           return { expr: expr, errors: errors }
         }
 
@@ -2425,6 +2441,7 @@ window.__ModuleLoader__.load({
                 'data-index': index,
                 'data-axis': 'x',
               },
+              h('span', { style: S.tokenIndex }, String(index + 1)),
               body,
               h(
                 'button',
