@@ -41,17 +41,14 @@ window.__ModuleLoader__.load({
 
     var zh = {
       nav: '出口检查',
-      page_title: '出口检查',
-      page_intro: '上段是思考总纲，正文和规则段分两框写：正文每轮生成前注入系统提示词、位于人设卡之前，规则段由规则表生成、也能改写覆盖。下段是改稿提示词，第一稿被拦截时随请求下发。各自保存，下一轮生效，无需重启。',
 
       thoughtflow_title: '思考总纲',
       thoughtflow_intro: '这段正文原样注进系统提示词，位置在人设卡之前。改它就是改流程，改完点保存，下一轮说话就用新的。',
       thoughtflow_body_title: '总纲正文',
-      thoughtflow_body_hint: '锚点两行之间留空就好，规则内容在下面那框，保存时填回锚点里。',
+      thoughtflow_body_hint: '锚点两行（<!-- BEGIN sansan:rules --> 与 <!-- END sansan:rules -->）要留着，它们圈出规则段的位置；两行之间留空就好，保存时会把下面那框的规则填进去。',
       thoughtflow_stale: '宿主跑的还是旧版本，这两个框认不出新字段。到插件中心把本插件关开一次就会重新载入。',
       reload_title: '重新从磁盘读一遍，两个框里没保存的改动都会丢',
       save_title: '把两个框的内容写回文件，锚点之间用规则段那框',
-      thoughtflow_anchor_hint: '正文里必须保留 <!-- BEGIN sansan:rules --> 和 <!-- END sansan:rules --> 这两行标记，它们圈出规则段的位置。',
       thoughtflow_anchor_missing: '正文里找不到规则锚点，要保留 BEGIN / END 这两行标记才能存。',
       thoughtflow_rules_title: '规则段',
       thoughtflow_rules_intro: '这一段跟着规则表走，自动生成；也可以在这里直接改，保存时它会填进锚点之间。',
@@ -116,15 +113,15 @@ window.__ModuleLoader__.load({
       workspace_save_failed: '存不进：{msg}',
 
       config_title: '改稿走的路线',
-      config_intro: '插件自己发的那次改稿请求走哪条线、哪个模型、想多深。默认 DeepSeek 官方 api key + Flash + 低，不跟主会话的路由走；主会话挂在转售路由上时，改稿也不会跟着哑。',
+      config_intro: '插件自己发的那次改稿请求走哪条线、哪个模型、想多深。默认 DeepSeek 官方 API Key + Flash + 低，不跟主会话的路线走，主会话换路由也不影响改稿。',
       route_label: '路线',
       route_official: 'DeepSeek API Key',
       route_account: 'DeepSeek 账号',
       model_label: '模型',
-      model_flash: 'V4.1 Flash（便宜快）',
-      model_pro: 'V4 Pro（贵，更能啃）',
+      model_flash: 'V4.1 Flash（快、便宜）',
+      model_pro: 'V4 Pro（慢一点，更稳）',
       effort_label: '思考强度',
-      effort_off: '关掉思考',
+      effort_off: '关闭',
       effort_low: '低（默认）',
       effort_high: '高',
       effort_max: '最高',
@@ -135,7 +132,7 @@ window.__ModuleLoader__.load({
       tab_settings: '设置',
       tab_rules: '规则',
       rules_title: '出口检查规则',
-      rules_intro: '以下词句与句式命中即拦截。每条规则一张卡片，横向为构成：关键词、词表、通配符按顺序拼接。上方输入框可试跑，查看命中结果。',
+      rules_intro: '命中这些词句和句式就拦下来。每条规则一张卡片，从左往右读就是它的拼法：关键词、词表、任意几个字按顺序接上。上面那格能粘一段话试跑，看命中哪几条。',
       rules_loading: '正在读规则…',
       rules_failed: '读不到规则：{msg}',
       rules_count: '一共 {n} 条规则',
@@ -183,7 +180,6 @@ window.__ModuleLoader__.load({
       rules_close: '关闭',
       rules_ok: '确定',
       rules_item_edit: '设置这个模块',
-      rules_item_hint: '拖动可以调整顺序，点一下打开设置',
       rules_dir: '判定逻辑',
       rules_pos: '位置',
       rules_pos_all: '全句',
@@ -230,7 +226,7 @@ window.__ModuleLoader__.load({
       rules_sev_help: '红档命中就退稿；黄档第一次退稿提醒，第二次之后放过。',
       rules_preview: '生成提示词',
       rules_preview_title: '提示词预览',
-      rules_preview_hint: '同一个标签的规则拼在一起，点下面那个按钮直接写进两份提示词，不必再手工复制。',
+      rules_preview_hint: '同一个标签的规则拼在一起。点「写入两份提示词」，这段就写进思考总纲和改稿提示词，不用手工复制。',
       rules_preview_failed: '生成不了：{msg}',
       rules_exclude: '排除词',
       rules_exclude_hint: '一行一个词，句子里出现就放过',
@@ -238,7 +234,7 @@ window.__ModuleLoader__.load({
       rules_applied: '写好了：{names}',
       rules_apply_failed: '写不进去：{msg}',
       rules_check_failed: '这条还过不了：{msg}',
-      rules_workspace_hint: '从左往右读：块与块之间就是连接关系，括号里是一组。点卡片开设置，按住拖动换位置。',
+      rules_workspace_hint: '从左往右读：块与块之间的「且」「或」是连接关系，括号里是一组。点卡片开设置，按住拖动换位置。',
       rules_add_term: '+ 关键词块',
       rules_add_paren: '+ 左括号',
       rules_add_close: '+ 右括号',
@@ -250,22 +246,18 @@ window.__ModuleLoader__.load({
       rules_term_empty_hint: '点开填词',
       rules_term_edit: '关键词块设置',
       rules_remove_term: '删掉这一块',
-      rules_drag_hint: '按住拖动换位置，点一下开设置',
     }
 
     var en = {
       nav: 'Output check',
-      page_title: 'Output check',
-      page_intro: 'The thought-flow body is injected into the system prompt ahead of the persona card on every turn; the rewrite prompt is sent when a first draft is held back. Both save independently and apply on the next turn, no restart needed.',
 
       thoughtflow_title: 'Thought flow',
       thoughtflow_intro: 'Injected verbatim into the system prompt, ahead of the persona card.',
       thoughtflow_body_title: 'Body',
-      thoughtflow_body_hint: 'Leave the two anchor lines empty between them; the rules live in the box below and are filled back on save.',
+      thoughtflow_body_hint: 'Keep both anchor lines (<!-- BEGIN sansan:rules --> and <!-- END sansan:rules -->); they mark where the rules block goes. Leave the space between them empty: the box below is filled in on save.',
       thoughtflow_stale: 'The host is still running an older version of this plugin, so these two boxes cannot see the new fields. Toggle the plugin off and on in the plugin center to reload it.',
       reload_title: 'Re-read from disk; unsaved edits in both boxes are lost',
       save_title: 'Write both boxes back to the file, using the rules box between the anchors',
-      thoughtflow_anchor_hint: 'The body must keep <!-- BEGIN sansan:rules --> and <!-- END sansan:rules -->; they mark where the rules block lives.',
       thoughtflow_anchor_missing: 'No rule anchor in the body. Keep both BEGIN and END lines to save.',
       thoughtflow_rules_title: 'Rules block',
       thoughtflow_rules_intro: 'Generated from the rule table; you can edit it here and it fills the anchor on save.',
@@ -330,13 +322,13 @@ window.__ModuleLoader__.load({
       workspace_save_failed: 'Cannot save: {msg}',
 
       config_title: 'Rewrite route',
-      config_intro: 'Which route, model, and thinking level the plugin uses for its own rewrite request. Defaults to the DeepSeek API key + Flash + low, independent of the main session route, so a reseller route without reasoning support cannot silence the rewrite.',
+      config_intro: 'Which route, model, and thinking level the plugin uses for its own rewrite request. Defaults to the DeepSeek API key + Flash + low, and does not follow the main session route, so switching that route never breaks the rewrite.',
       route_label: 'Route',
       route_official: 'DeepSeek API key',
       route_account: 'DeepSeek account',
       model_label: 'Model',
-      model_flash: 'V4.1 Flash (cheap, fast)',
-      model_pro: 'V4 Pro (costlier, stronger)',
+      model_flash: 'V4.1 Flash (fast, cheap)',
+      model_pro: 'V4 Pro (slower, steadier)',
       effort_label: 'Thinking',
       effort_off: 'Off',
       effort_low: 'Low (default)',
@@ -349,7 +341,7 @@ window.__ModuleLoader__.load({
       tab_settings: 'Settings',
       tab_rules: 'Rules',
       rules_title: 'Outbound check rules',
-      rules_intro: 'These phrases and patterns are caught before sending. Each card is one rule, read left to right: keyword, word list, wildcard, chained in order. Use the box below to test a paragraph and see which rules fire.',
+      rules_intro: 'These phrases and patterns are caught before sending. Each card is one rule, read left to right: keyword, word list, any-chars, chained in order. Paste a paragraph in the box above to see which rules fire.',
       rules_loading: 'Loading rules…',
       rules_failed: 'Cannot load rules: {msg}',
       rules_count: '{n} rules in total',
@@ -397,7 +389,6 @@ window.__ModuleLoader__.load({
       rules_close: 'Close',
       rules_ok: 'OK',
       rules_item_edit: 'Module settings',
-      rules_item_hint: 'Drag to reorder, click to open settings',
       rules_dir: 'Matching logic',
       rules_pos: 'Position',
       rules_pos_all: 'anywhere',
@@ -444,7 +435,7 @@ window.__ModuleLoader__.load({
       rules_sev_help: 'Red: one hit and the reply is bounced. Yellow: reminded once, then let through.',
       rules_preview: 'Generate prompt',
       rules_preview_title: 'Prompt preview',
-      rules_preview_hint: 'Rules sharing a tag are grouped together. The button below writes them into both prompts, no copy-paste needed.',
+      rules_preview_hint: 'Rules sharing a tag are grouped together. Hit "Write into both prompts" and this block goes into the thought-flow body and the rewrite prompt, no copy-paste needed.',
       rules_preview_failed: 'Cannot generate: {msg}',
       rules_exclude: 'Exclude words',
       rules_exclude_hint: 'one word per line; a sentence with any of them is let go',
@@ -452,7 +443,7 @@ window.__ModuleLoader__.load({
       rules_applied: 'Written: {names}',
       rules_apply_failed: 'Cannot write: {msg}',
       rules_check_failed: 'Not ready yet: {msg}',
-      rules_workspace_hint: 'Read left to right: the chips between blocks are how they join, brackets hold a group. Click a card for settings, hold and drag to reorder.',
+      rules_workspace_hint: 'Read left to right: "and" / "or" between blocks is how they join, brackets hold a group. Click a card for settings, hold and drag to reorder.',
       rules_add_term: '+ keyword block',
       rules_add_paren: '+ (',
       rules_add_close: '+ )',
@@ -464,7 +455,6 @@ window.__ModuleLoader__.load({
       rules_term_empty_hint: 'click to fill',
       rules_term_edit: 'Keyword block settings',
       rules_remove_term: 'Delete this block',
-      rules_drag_hint: 'Hold and drag to reorder, click to open settings',
     }
 
     var S = {
@@ -479,8 +469,7 @@ window.__ModuleLoader__.load({
         gap: 10,
       },
       title: { margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--dsw-alias-label-primary)' },
-      moduleRow: { display: 'flex', flexWrap: 'wrap', gap: '6px', margin: '6px 0' },
-        moduleCard: {
+      moduleCard: {
           display: 'flex',
           alignItems: 'center',
           gap: '6px',
@@ -541,7 +530,7 @@ window.__ModuleLoader__.load({
       row: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between' },
       counters: { display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' },
       wraplines: { display: 'flex', flexDirection: 'column', gap: 10, width: '100%' },
-      chip: {
+      counterChip: {
         display: 'inline-flex',
         alignItems: 'center',
         gap: 6,
@@ -657,8 +646,9 @@ window.__ModuleLoader__.load({
         borderRadius: 'var(--dsw-radius-md)',
         border: '1px solid var(--dsw-alias-border-l3)',
         background: 'var(--dsw-alias-bg-layer-3)',
-        marginBottom: 10,
       },
+      ruleList: { display: 'flex', flexDirection: 'column', gap: 10 },
+      stack: { display: 'flex', flexDirection: 'column', gap: 12 },
       ruleHead: {
         display: 'flex',
         alignItems: 'center',
@@ -699,13 +689,6 @@ window.__ModuleLoader__.load({
         color: 'var(--dsw-alias-label-primary)',
         fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
       },
-      chipPos: {
-        padding: '2px 6px',
-        borderRadius: 'var(--dsw-radius-sm)',
-        background: 'transparent',
-        fontSize: 11,
-        color: 'var(--dsw-alias-label-tertiary)',
-      },
       chipGap: {
         padding: '2px 6px',
         borderRadius: 'var(--dsw-radius-sm)',
@@ -721,8 +704,7 @@ window.__ModuleLoader__.load({
         border: '1px solid var(--dsw-alias-border-l3)',
         background: 'var(--dsw-alias-bg-layer-2)',
         marginBottom: 14,
-      },
-      probeInput: {
+      },      probeInput: {
         width: '100%',
         minHeight: 70,
         boxSizing: 'border-box',
@@ -785,24 +767,6 @@ window.__ModuleLoader__.load({
         overflowY: 'auto',
         whiteSpace: 'pre',
       },
-      tagBtn: {
-        padding: '2px 8px',
-        borderRadius: 'var(--dsw-radius-sm)',
-        border: '1px solid var(--dsw-alias-border-l3)',
-        background: 'var(--dsw-alias-bg-layer-3)',
-        color: 'var(--dsw-alias-label-primary)',
-        fontSize: 11.5,
-        cursor: 'pointer',
-      },
-      tagActive: {
-        padding: '2px 8px',
-        borderRadius: 'var(--dsw-radius-sm)',
-        border: '1px solid var(--dsw-alias-state-business-primary)',
-        background: 'var(--dsw-alias-state-business-primary)',
-        color: '#fff',
-        fontSize: 11.5,
-        cursor: 'pointer',
-      },
       dangerBtn: {
         padding: '2px 6px',
         border: 'none',
@@ -820,14 +784,6 @@ window.__ModuleLoader__.load({
         borderTop: '1px solid var(--dsw-alias-border-l3)',
         flexWrap: 'wrap',
       },
-      termCard: {
-        marginTop: 6,
-        marginLeft: 8,
-        padding: '8px 10px',
-        border: '1.5px solid rgba(255,255,255,0.28)',
-        borderRadius: '10px',
-        background: 'rgba(255,255,255,0.05)',
-      },
       workspace: {
         display: 'flex',
         flexDirection: 'row',
@@ -841,50 +797,12 @@ window.__ModuleLoader__.load({
         borderRadius: 'var(--dsw-radius-md)',
         minHeight: 72,
       },
-      workspaceHead: { fontSize: 11.5, color: 'var(--dsw-alias-label-tertiary)', userSelect: 'none' },
-      moduleCardX: { cursor: 'grab', padding: '8px 10px' },
       moduleHead: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', width: '100%' },
       moduleSummary: { fontSize: 13, color: 'var(--dsw-alias-label-primary)' },
       moduleMeta: { fontSize: 11.5, color: 'var(--dsw-alias-label-tertiary)' },
       moduleBody: { display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 },
-      groupHead: {
-        display: 'flex',
-        alignItems: 'center',
-        gap: 6,
-        padding: '2px 0',
-        cursor: 'pointer',
-        userSelect: 'none',
-      },
       addRow: { display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10, alignItems: 'center' },
       dropHint: { fontSize: 11.5, color: 'var(--dsw-alias-label-tertiary)' },
-      groupBox: {
-        marginTop: 6,
-        marginLeft: 8,
-        paddingLeft: 10,
-        borderLeft: '2px solid var(--dsw-alias-border-l3)',
-      },
-      groupInline: {
-        display: 'inline-flex',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: 4,
-        padding: '3px 6px',
-        border: '1px solid var(--dsw-alias-border-l3)',
-        borderRadius: '10px',
-        background: 'color-mix(in srgb, var(--dsw-alias-bg-l1) 60%, transparent)',
-        cursor: 'pointer',
-      },
-      joinChip: {
-        fontSize: 11,
-        lineHeight: '16px',
-        padding: '0 6px',
-        margin: '0 2px',
-        borderRadius: '999px',
-        color: 'var(--dsw-alias-label-secondary)',
-        background: 'color-mix(in srgb, var(--dsw-alias-border-l3) 50%, transparent)',
-        userSelect: 'none',
-        flex: 'none',
-      },
       tokenCard: {
         display: 'inline-flex',
         alignItems: 'center',
@@ -946,13 +864,6 @@ window.__ModuleLoader__.load({
         lineHeight: '18px',
         color: 'var(--dsw-alias-label-secondary)',
         padding: '0 3px',
-      },
-      branch: { display: 'flex', alignItems: 'flex-start', gap: 6, marginBottom: 2 },
-      arrowPad: {
-        fontSize: 12,
-        color: 'var(--dsw-alias-label-tertiary)',
-        padding: '2px 0 2px 6px',
-        userSelect: 'none',
       },
       topRow: { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' },
     }
@@ -1088,20 +999,20 @@ window.__ModuleLoader__.load({
         }
 
         var counters = [
-          h('span', { key: 'lines', style: S.chip }, lines + ' ' + t('lines')),
-          h('span', { key: 'chars', style: S.chip }, chars + ' ' + t('chars')),
-          snap.revision ? h('span', { key: 'rev', style: S.chip }, t('version') + ' ' + snap.revision) : null,
+          h('span', { key: 'lines', style: S.counterChip }, lines + ' ' + t('lines')),
+          h('span', { key: 'chars', style: S.counterChip }, chars + ' ' + t('chars')),
+          snap.revision ? h('span', { key: 'rev', style: S.counterChip }, t('version') + ' ' + snap.revision) : null,
         ]
         if (cfg.showSource) {
           counters.push(
             h(
               'span',
-              { key: 'source', style: S.chip },
+              { key: 'source', style: S.counterChip },
               t('source_label') + ' ' + (snap.source === 'custom' ? t('source_custom') : t('source_default')),
             ),
           )
         }
-        if (ready) counters.push(h('span', { key: 'dirty', style: S.chip }, dirty ? t('dirty') : t('clean')))
+        if (ready) counters.push(h('span', { key: 'dirty', style: S.counterChip }, dirty ? t('dirty') : t('clean')))
 
         var buttons = [h('button', { key: 'reload', style: S.btn, onClick: reload, disabled: busy }, t('reload'))]
         if (cfg.canReset) buttons.push(h('button', { key: 'reset', style: S.btn, onClick: resetDefault, disabled: busy }, t('reset')))
@@ -1296,13 +1207,13 @@ window.__ModuleLoader__.load({
             h(
               'div',
               { style: S.counters },
-              h('span', { key: 'bl', style: S.chip }, bodyLines + ' ' + t('lines')),
-              h('span', { key: 'bc', style: S.chip }, body.length + ' ' + t('chars')),
-              h('span', { key: 'rl', style: S.chip }, t('thoughtflow_rules_title') + ' ' + rulesLines + ' ' + t('lines')),
+              h('span', { key: 'bl', style: S.counterChip }, bodyLines + ' ' + t('lines')),
+              h('span', { key: 'bc', style: S.counterChip }, body.length + ' ' + t('chars')),
+              h('span', { key: 'rl', style: S.counterChip }, t('thoughtflow_rules_title') + ' ' + rulesLines + ' ' + t('lines')),
               snap && snap.revision
-                ? h('span', { key: 'rev', style: S.chip }, t('version') + ' ' + snap.revision)
+                ? h('span', { key: 'rev', style: S.counterChip }, t('version') + ' ' + snap.revision)
                 : null,
-              ready ? h('span', { key: 'dirty', style: S.chip }, dirty ? t('dirty') : t('clean')) : null,
+              ready ? h('span', { key: 'dirty', style: S.counterChip }, dirty ? t('dirty') : t('clean')) : null,
             ),
           ),
           h('h3', { style: S.sectionTitle }, t('thoughtflow_body_title')),
@@ -1318,7 +1229,6 @@ window.__ModuleLoader__.load({
             },
           }),
           h('p', { style: anchorOk ? S.meta : S.warnBox }, anchorOk ? t('thoughtflow_body_hint') : t('thoughtflow_anchor_missing')),
-          h('p', { style: S.meta }, t('thoughtflow_anchor_hint')),
           stale ? h('p', { style: S.warnBox }, t('thoughtflow_stale')) : null,
           h(
             'div',
@@ -1409,9 +1319,9 @@ window.__ModuleLoader__.load({
         children.push(h('p', { key: 'none', style: S.sub }, t('stats_none')))
       } else {
         var n = view.data.rewrites || 0
-        var chips = [h('span', { key: 'at', style: S.chip }, fill(t('stats_at'), 't', clock(view.data.at)))]
+        var chips = [h('span', { key: 'at', style: S.counterChip }, fill(t('stats_at'), 't', clock(view.data.at)))]
         if (view.data.hits && view.data.hits.length) {
-          chips.push(h('span', { key: 'hits', style: S.chip }, fill(t('stats_hits'), 'list', view.data.hits.join('、'))))
+          chips.push(h('span', { key: 'hits', style: S.counterChip }, fill(t('stats_hits'), 'list', view.data.hits.join('、'))))
         }
         children.push(
           h('p', { key: 'line', style: S.sub }, n === 0 ? t('stats_zero') : fill(t('stats_line'), 'n', n)),
@@ -1569,7 +1479,7 @@ window.__ModuleLoader__.load({
           var label = item ? item.title || item.path : id
           return h(
             'span',
-            { key: id, style: S.chip },
+            { key: id, style: S.counterChip },
             label,
             h(
               'button',
@@ -2803,7 +2713,6 @@ window.__ModuleLoader__.load({
               {
                 key: 'tok-' + tk.uid,
                 style: style,
-                title: t('rules_drag_hint'),
                 onClick: function (event) {
                   event.stopPropagation()
                   if (tk.kind === 'term') {
@@ -2878,7 +2787,6 @@ window.__ModuleLoader__.load({
                   {
                     key: 'ti' + i,
                     style: style,
-                    title: t('rules_item_hint'),
                     onClick: function () {
                       setItemEdit({
                         ruleId: rule.id,
@@ -3386,7 +3294,7 @@ window.__ModuleLoader__.load({
             notice ? h('p', { style: S.noticeBox }, notice) : null,
           ),
           status === 'ready' ? probeBox : null,
-          status === 'ready' ? list : null,
+          status === 'ready' ? h('div', { style: S.ruleList }, list) : null,
           status === 'ready' && editingId && findRule(editingId)
             ? h(
                 'div',
@@ -3510,13 +3418,7 @@ window.__ModuleLoader__.load({
             ? h(RulesPanel, {})
             : h(
                 'div',
-                {},
-                h(
-                  'div',
-                  { style: S.card },
-                  h('h2', { style: S.title }, t('page_title')),
-                  h('p', { style: S.sub }, t('page_intro')),
-                ),
+                { style: S.stack },
                 h(ThoughtflowEditor, {}),
                 h(PromptEditor, {}),
                 h(ConfigCard, {}),

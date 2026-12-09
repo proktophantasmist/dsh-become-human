@@ -293,4 +293,13 @@
 - **0.18.5 百分比的排除方向是反的**：`rule-model.js` 里两条软规则用 `{kind:'percent', min:100, max:100}` 表示「每句都没有」，旧读法直接写「每句都要」正好读反。现在 `readRate(rate, exclude)` 与 `describeRate(rate, exclude)` 都收方向，exclude 且 100/100 时读「整段一处都没有才算」。改这里时别只看数字，先翻 `lib/rules.js` 那段注释确认语义。
 - **0.18.6 频率 = 命中率**（`lib/rule-engine.js:183` `rateOk`）：命中指这一句满足规则条件，含的规则命中=有、不含的规则命中=没有。所以 include 100/100 是每句都有才算、exclude 100/100 是整段一处都没有才算；百分比与次数零同样按方向分两种说法。新加频率说法时先问一句「这个方向下命中是什么意思」。
 
+### 10.7 界面文字与样式清理（0.18.14）
+
+- 设置页顶上一张只放标题和介绍的卡片撤掉，`page_title` / `page_intro` 两个键跟着删；外层容器换成 `S.stack`（gap 12），原来那个裸 `div` 没有间距，卡片是贴着排的。
+- **`chip` 重名是真 bug**：样式表里写了两遍 `chip`，后一遍（规则链那个等宽方角）把前一遍（计数胶囊圆角）盖掉，设置页顶上那排行数 / 字数 / 版本胶囊实际套的是规则链的样式。前者改名 `counterChip`，计数、统计、工作区三处引用跟着改，规则链那处保留 `S.chip`。
+- 规则列表原来靠 `ruleCard` 的 `marginBottom` 撑间距，改成外面包一层 `S.ruleList`（gap 10），跟别处一致。
+- 13 个样式键自 0.15 换积木后没人引用，一并删掉：`moduleRow` `chipPos` `tagBtn` `tagActive` `termCard` `workspaceHead` `moduleCardX` `groupHead` `groupBox` `groupInline` `joinChip` `branch` `arrowPad`。改样式表前先跑 `.temp/dead-keys.mjs`，它同时报死键、重名键、没被引用的样式键。
+- 文案：`config_intro` 去掉「转售路由」「哑」这类黑话；模型两档和思考强度四档改成中性；`rules_intro` 原来写「上方输入框可试跑」，试跑框其实在下面，改对；`thoughtflow_body_hint` 和 `thoughtflow_anchor_hint` 两条并成一条；编辑弹窗里 `rules_workspace_hint` / `rules_drag_hint` / `rules_item_hint` 三条讲同一件事，只留第一条，两处 `title` 属性去掉。
+- README 整份重写：去掉「三三」「主人」这类字眼，目录表和接口表补齐（`lib/rule-model.js`、`lib/rule-engine.js`、`docs/ai-words.md`；`/rules` 那一组五个接口和 `/workspaces`），规则表一节从「红档一条就退、黄档攒两条」改成现在这套可编辑模型，版本线统一从新到旧。`package.json` 的 `description` 里 27 处「（日期 主人XX）」也一并换成「（日期）」，另有两处「三三」换成中性说法。
+
 
