@@ -275,7 +275,7 @@
 - 两框共用一个 POST：`{ text: 正文, rules: 规则段 }`。只传 `text` 也能存（老行为），rules 缺省就不动锚点内容。
 - **正文框不再显示锚点之间的内容**（0.18.0）：`thoughtflowSnapshot()` 额外返回 `body`，是把锚点之间清空后的全文，第一框只认它；`dirty` 也拿 `body` 比，不再比 `text`。两框各管一半，不出现同一段字在两处都能改。
 - 锚点里万一真是空的，`adopt()` 会拿 `defaultRules` 先铺一份进第二框并提示，点保存才落盘，避免开出来一个空框。
-- `thoughtflow_body_hint` / `reload_title` / `save_title` 三个键就是给「重新载入」和「保存」讲区别用的，别删。
+- `thoughtflow_body_hint` / `reload_title` / `save_title` 三个键就是给「恢复已保存内容」和「保存」讲区别用的，别删。
 
 ### 10.6 规则段怎么念（0.18.0 / 0.18.1）
 
@@ -309,5 +309,15 @@
 - 文字：`model_flash` / `model_pro` 的「快、便宜」「慢一点，更稳」换成「速度快、成本低」「速度较慢、效果更稳」；统计与徽标统一说「退稿」不再说「被退」；`prompt_empty` / `thoughtflow_stale` / `workspace_intro` 里的「否则」「无法」「不改稿」换掉；`rules_intro` 从三句压成三短句；`thoughtflow_rules_hint` 并进 `thoughtflow_rules_intro`，键和渲染处一起删；en 侧同步（`rules_words_hint` / `rules_exclude_hint` 句首大写）。
 - 排版：次要卡片（统计、工作区、改稿路线）改用 `cardMinor`（透明底、padding 收小）+ `titleMinor`（13px、次级色），跟思考总纲 / 改稿提示词那两张正文卡拉开主次；统计数字改 `statsLine`（15px、600）；改稿路线的三行选项改成 `optRow` + `optLabel` + `optBtns` 对齐；编辑框的说明挪到输入框上方，「有未保存的修改」靠右（`marginLeft: auto`）；规则卡片的补充说明改 `noteText`（左边线引注）；`probeBox` 改 flex 列 + gap，`probeRow` 去掉 marginTop；底部保存条改 sticky 吸底（`bottom: 0` + 背景色 + `zIndex: 5`）。
 - 核对脚本换成 `代码/.temp/dict-check.mjs`（10.7 里写的 `dead-keys.mjs` 已经不在了）：报 zh/en 键数差、只在一侧出现的键、没被 `t('…')` 静态引用的键、没被引用的样式键。动态拼键的八个（`prompt_*` 四个走 `cfg.titleKey`、`rules_desc_rate_percent*`、`rules_preview_failed`、`rules_apply_failed`）是误报，别当死键删。
+
+### 10.9 按钮归位、规则页不露内部 id、全部清空（0.18.16）
+
+- 主人 2026-12-09 提的四件：思考总纲里「恢复生成」跟「规则段」标题同一行，看不出它管的是总纲还是规则段；「重新载入」「恢复生成」两个词语义不明；规则页卡片标题右边那串英文是内部 id，自建规则没有，要统一不显示；规则页底部加「全部清空」（带确认），去掉「与磁盘一致」；另外问改稿提示词里「原文在你上一条助手消息的思考里」还符不符合现状。
+- **按钮归位**：`S.sectionHead` 那行只留 `thoughtflow_rules_title`，`regenerate` 按钮挪到规则段 textarea 正下方单独一行（`{ marginTop: 8 }`，左对齐），作用域一眼可见。改名：`thoughtflow_rules_regenerate` → 「恢复默认规则段」，`reload` → 「恢复已保存内容」（改稿提示词那张卡同时有 `reset`「恢复默认」，三个词成一套）。`thoughtflow_rules_intro` 里点到的按钮名同步改。
+- **不露内部 id**：卡片头 `h('code', { style: S.ruleId }, rule.id)` 和试跑命中行同款都删掉，`S.ruleId` 样式跟着删（dict-check 报 76 个样式键全被引用）。卡片标题的兜底从 `rule.id` 换成 `t('rules_new_name')`，tag 被清空时不再露出 id。试跑命中行原来写的是 `hit.name || hit.id`，引擎给的 hit 根本没有 `name` 字段，所以那一行一直显示的就是 id；改成 `hit.label`，同时 `lib/rule-engine.js` 的 `label` 改成 `rule.tag || rule.label || rule.name || rule.id`，让试跑结果、统计卡、退稿说明里的命中标签都显示规则标签而不是 id（`hitLabel()` 只拿 label 当显示用，不拿它做键）。
+- **全部清空**：新增 `clearAll()`，`window.confirm(t('rules_clear_all_confirm'))` 之后 `setRules([])` 并清掉 `editingId` / `backup` / `termEdit` / `itemEdit`，只动界面里的表，落盘仍走「保存」。空表能存：`cleanRules()` 只要求是数组并过 `validateRules`，`validateRules([])` 返回 ok，`effectiveRules()` 是 `readConfig().rules || cloneDefaultRules()`，空数组在 JS 里是真值，所以存空表是真的「一条规则都不审」，不会退回默认。规则表已经为空时按钮置灰。
+- **去掉「与磁盘一致」**：规则页底部那截改成 `dirty ? t('rules_dirty') : null`，`rules_clean` 键 zh/en 一起删。正文编辑两张卡（思考总纲、改稿提示词）的 dirty 胶囊还在用 `clean` 键，主人只点了规则页，没动。
+- **改稿提示词里那句过期了**：`buildBypassMessages()`（`lib/index.js:556`）先 `stripForRewrite()` 把思考块、工具调用整块摘掉、工具结果整条丢掉，最后 push 的那条 user 消息末尾才是 `待改的正文（只改这一段…）：\n---\n${draft}\n---`。历史里既没有上一条助手消息的思考，那份被拦下的原文也从来没进过会话。所以 `lib/rewrite-prompt.md` 第 1、3、18、20 行和 `lib/index.js` 的 `DEFAULT_REWRITE_MARK`、`TOOL_TEXT_RETRY_NOTE` 里所有「上一条消息里那段思考」都改成「最后那段『待改的正文』」，只改位置指代，别动其余要求。`rewrite-prompt.md` 每次现读，改完不用重启；`lib/*.js` 要在插件中心关一次再开一次。
+
 
 

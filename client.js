@@ -51,8 +51,8 @@ window.__ModuleLoader__.load({
       save_title: '将两处内容写回文件，规则段写入锚点之间',
       thoughtflow_anchor_missing: '正文中未找到规则锚点，需保留 BEGIN / END 两行标记才能保存。',
       thoughtflow_rules_title: '规则段',
-      thoughtflow_rules_intro: '本段由规则表自动生成，也可直接编辑；手动编辑会覆盖生成结果，点击「恢复生成」可按当前规则表重新生成。保存时写入正文锚点之间。',
-      thoughtflow_rules_regenerate: '恢复生成',
+      thoughtflow_rules_intro: '本段由规则表自动生成，也可直接编辑；手动编辑会覆盖生成结果，点下方的「恢复默认规则段」可按当前规则表重新生成。保存时写入正文锚点之间。',
+      thoughtflow_rules_regenerate: '恢复默认规则段',
       thoughtflow_rules_regenerated: '规则段已按当前规则表重新生成，点击保存后写入。',
       thoughtflow_rules_autofill: '锚点之间原为空，已按当前规则表填充；点击保存后写入文件。',
       thoughtflow_rules_empty: '规则段为空时审稿规则不会生效，请先填写内容。',
@@ -75,7 +75,7 @@ window.__ModuleLoader__.load({
       saving: '正在保存…',
       saved: '已保存（{rev}），下一轮生效。',
       save_failed: '保存失败：{msg}',
-      reload: '重新载入',
+      reload: '恢复已保存内容',
       reload_confirm: '放弃未保存的修改并重新读取？',
       reset: '恢复默认',
       reset_confirm: '恢复为内置默认内容？当前自定义内容将备份保存。',
@@ -193,10 +193,12 @@ window.__ModuleLoader__.load({
       rules_save: '保存',
       rules_saving: '正在保存…',
       rules_dirty: '有未保存的修改',
-      rules_clean: '与磁盘一致',
       rules_reset: '恢复默认',
       rules_reset_confirm: '恢复为内置规则？当前修改将丢失。',
       rules_reset_done: '已恢复为内置规则。',
+      rules_clear_all: '全部清空',
+      rules_clear_all_confirm: '清空全部规则？清空后点保存才生效，之后可用「恢复默认」找回。',
+      rules_cleared: '已清空全部规则，点击保存后生效。',
       rules_modal_edit: '编辑规则',
       rules_modal_new: '新建规则',
       rules_desc_pos_head: '句首',
@@ -259,8 +261,8 @@ window.__ModuleLoader__.load({
       save_title: 'Write both boxes back to the file, using the rules box between the anchors',
       thoughtflow_anchor_missing: 'No rule anchor in the body. Keep both BEGIN and END lines to save.',
       thoughtflow_rules_title: 'Rules block',
-      thoughtflow_rules_intro: 'Generated from the rule table and editable here; manual edits override the generated text, and "Regenerate" rebuilds it from the current rules. Saved into the body between the anchors.',
-      thoughtflow_rules_regenerate: 'Regenerate',
+      thoughtflow_rules_intro: 'Generated from the rule table and editable here; manual edits override the generated text, and "Restore default rules block" below rebuilds it from the current rules. Saved into the body between the anchors.',
+      thoughtflow_rules_regenerate: 'Restore default rules block',
       thoughtflow_rules_regenerated: 'Rules block rebuilt from the current table; save to write it back.',
       thoughtflow_rules_autofill: 'The anchor was empty, so a block was laid out from the current table; save to write it in.',
       thoughtflow_rules_empty: 'An empty rules block means no review section; fill it in first.',
@@ -283,7 +285,7 @@ window.__ModuleLoader__.load({
       saving: 'Saving…',
       saved: 'Saved ({rev}). Active from the next turn.',
       save_failed: 'Save failed: {msg}',
-      reload: 'Reload',
+      reload: 'Restore saved content',
       reload_confirm: 'Discard unsaved edits and reload from disk?',
       reset: 'Restore default',
       reset_confirm: 'Restore the built-in default? Your custom copy is kept as a backup.',
@@ -401,10 +403,12 @@ window.__ModuleLoader__.load({
       rules_save: 'Save',
       rules_saving: 'Saving…',
       rules_dirty: 'Unsaved changes',
-      rules_clean: 'In sync with disk',
       rules_reset: 'Restore defaults',
       rules_reset_confirm: 'Restore the built-in rules? Your edits will be lost.',
       rules_reset_done: 'Restored the built-in rules.',
+      rules_clear_all: 'Clear all',
+      rules_clear_all_confirm: 'Clear every rule? Nothing takes effect until you save, and "Restore defaults" brings them back.',
+      rules_cleared: 'All rules cleared; save to apply.',
       rules_modal_edit: 'Edit rule',
       rules_modal_new: 'New rule',
       rules_desc_pos_head: 'at start',
@@ -655,11 +659,6 @@ window.__ModuleLoader__.load({
         flexWrap: 'wrap',
       },
       ruleName: { fontSize: 13.5, fontWeight: 600, color: 'var(--dsw-alias-label-primary)' },
-      ruleId: {
-        fontSize: 11.5,
-        color: 'var(--dsw-alias-label-tertiary)',
-        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-      },
       ruleRate: { fontSize: 11.5, color: 'var(--dsw-alias-label-tertiary)' },
       ruleHint: { margin: '8px 0 0', fontSize: 12, color: 'var(--dsw-alias-label-tertiary)', lineHeight: 1.5 },
       sevRed: {
@@ -1275,11 +1274,6 @@ window.__ModuleLoader__.load({
             'div',
             { style: S.sectionHead },
             h('h3', { style: S.sectionTitleFlat }, t('thoughtflow_rules_title')),
-            h(
-              'button',
-              { style: S.btn, onClick: regenerate, disabled: busy || !ready },
-              t('thoughtflow_rules_regenerate'),
-            ),
           ),
           h('p', { style: S.sub }, t('thoughtflow_rules_intro')),
           h('textarea', {
@@ -1293,6 +1287,15 @@ window.__ModuleLoader__.load({
               setError('')
             },
           }),
+          h(
+            'div',
+            { style: { marginTop: 8 } },
+            h(
+              'button',
+              { style: S.btn, onClick: regenerate, disabled: busy || !ready },
+              t('thoughtflow_rules_regenerate'),
+            ),
+          ),
           h(
             'div',
             { style: S.row },
@@ -2570,6 +2573,16 @@ window.__ModuleLoader__.load({
             })
         }
 
+        function clearAll() {
+          if (typeof window !== 'undefined' && window.confirm && !window.confirm(t('rules_clear_all_confirm'))) return
+          setRules([])
+          setEditingId(null)
+          setBackup(null)
+          setTermEdit(null)
+          setItemEdit(null)
+          setNotice(t('rules_cleared'))
+        }
+
         function saveAll() {
           setBusy(true)
           setNotice('')
@@ -3267,8 +3280,7 @@ window.__ModuleLoader__.load({
                       { style: hit.severity === 'red' ? S.sevRed : S.sevYellow },
                       hit.severity === 'red' ? t('rules_sev_red') : t('rules_sev_yellow'),
                     ),
-                    h('span', {}, hit.name || hit.id),
-                    h('code', { style: S.ruleId }, hit.id),
+                    h('span', {}, hit.label),
                     h('span', { style: S.ruleRate }, '×' + hit.count),
                   )
                 }),
@@ -3292,8 +3304,7 @@ window.__ModuleLoader__.load({
               { style: S.ruleHead },
               h('span', { style: rule.severity === 'red' ? S.sevRed : S.sevYellow },
                 rule.severity === 'red' ? t('rules_sev_red') : t('rules_sev_yellow')),
-              h('span', { style: S.ruleName }, rule.tag || rule.name || rule.id),
-              h('code', { style: S.ruleId }, rule.id),
+              h('span', { style: S.ruleName }, rule.tag || rule.name || t('rules_new_name')),
               rule.native
                 ? h('span', { style: Object.assign({}, S.ruleRate, { marginLeft: 'auto' }) }, t('rules_native'))
                 : h(
@@ -3420,8 +3431,13 @@ window.__ModuleLoader__.load({
                   busy ? t('rules_saving') : t('rules_save'),
                 ),
                 h('button', { style: S.btn, onClick: resetAll, disabled: busy }, t('rules_reset')),
+                h(
+                  'button',
+                  { style: S.btn, onClick: clearAll, disabled: busy || rules.length === 0 },
+                  t('rules_clear_all'),
+                ),
                 h('button', { style: S.btn, onClick: openPreview, disabled: busy }, t('rules_preview')),
-                h('span', { style: S.ruleRate }, dirty ? t('rules_dirty') : t('rules_clean')),
+                dirty ? h('span', { style: S.ruleRate }, t('rules_dirty')) : null,
               )
             : null,
         )
