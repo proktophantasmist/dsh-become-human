@@ -1671,7 +1671,7 @@ window.__ModuleLoader__.load({
         if (setting.position === 'sentenceHead') pos = t('rules_desc_pos_head') + ' '
         else if (setting.position === 'sentenceTail') pos = t('rules_desc_pos_tail') + ' '
         else if (setting.position === 'boundary') pos = t('rules_desc_pos_boundary') + ' '
-        var items = (setting.items || []).map(describeItem).join('')
+        var items = (setting.items || []).map(describeItem).join(' · ')
         return pos + dir + ' ' + items
       }
 
