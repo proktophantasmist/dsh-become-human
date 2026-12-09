@@ -42,12 +42,20 @@ window.__ModuleLoader__.load({
     var zh = {
       nav: '出口检查',
       page_title: '出口检查',
-      page_intro: '上段是思考总纲，每轮生成前注入系统提示词，位于人设卡之前；下段是改稿提示词，第一稿被拦截时随请求下发。两部分独立保存，下一轮生效，无需重启。',
+      page_intro: '上段是思考总纲，正文和规则段分两框写：正文每轮生成前注入系统提示词、位于人设卡之前，规则段由规则表生成、也能改写覆盖。下段是改稿提示词，第一稿被拦截时随请求下发。各自保存，下一轮生效，无需重启。',
 
       thoughtflow_title: '思考总纲',
       thoughtflow_intro: '这段正文原样注进系统提示词，位置在人设卡之前。改它就是改流程，改完点保存，下一轮说话就用新的。',
-      thoughtflow_hint: '这是原样注进系统提示词的正文，改字就是改规矩。',
-      thoughtflow_empty: '总纲不能空着，这片是它唯一的内容。',
+      thoughtflow_body_title: '总纲正文',
+      thoughtflow_body_hint: '整份原样注入。规则锚点那两行要留着，保存时缺了会拦住。',
+      thoughtflow_anchor_hint: '正文里必须保留 <!-- BEGIN sansan:rules --> 和 <!-- END sansan:rules --> 这两行标记，它们圈出规则段的位置。',
+      thoughtflow_anchor_missing: '正文里找不到规则锚点，要保留 BEGIN / END 这两行标记才能存。',
+      thoughtflow_rules_title: '规则段',
+      thoughtflow_rules_intro: '这一段跟着规则表走，自动生成；也可以在这里直接改，保存时它会填进锚点之间。',
+      thoughtflow_rules_hint: '改这里等于接管生成结果，点「恢复生成」才会按当前规则表重拼一遍。',
+      thoughtflow_rules_regenerate: '恢复生成',
+      thoughtflow_rules_regenerated: '规则段已按当前规则表重拼，点保存才写回去。',
+      thoughtflow_rules_empty: '规则段空着的话，审稿这一段就等于没有，先补上。',
 
       prompt_title: '改稿提示词',
       prompt_intro: '第一稿被拦截重写时，这段提示词随请求一起下发。',
@@ -262,8 +270,16 @@ window.__ModuleLoader__.load({
 
       thoughtflow_title: 'Thought flow',
       thoughtflow_intro: 'Injected verbatim into the system prompt, ahead of the persona card.',
-      thoughtflow_hint: 'This text goes into the system prompt as-is.',
-      thoughtflow_empty: 'The body cannot be empty.',
+      thoughtflow_body_title: 'Body',
+      thoughtflow_body_hint: 'Injected as a whole. Keep the two rule-anchor lines or saving is blocked.',
+      thoughtflow_anchor_hint: 'The body must keep <!-- BEGIN sansan:rules --> and <!-- END sansan:rules -->; they mark where the rules block lives.',
+      thoughtflow_anchor_missing: 'No rule anchor in the body. Keep both BEGIN and END lines to save.',
+      thoughtflow_rules_title: 'Rules block',
+      thoughtflow_rules_intro: 'Generated from the rule table; you can edit it here and it fills the anchor on save.',
+      thoughtflow_rules_hint: 'Editing here overrides the generation. Use "Regenerate" to rebuild from the current rules.',
+      thoughtflow_rules_regenerate: 'Regenerate',
+      thoughtflow_rules_regenerated: 'Rules block rebuilt from the current table; save to write it back.',
+      thoughtflow_rules_empty: 'An empty rules block means no review section; fill it in first.',
 
       prompt_title: 'Rewrite prompt',
       prompt_intro: 'Appended when a first draft is held back for a rewrite.',
@@ -919,6 +935,24 @@ window.__ModuleLoader__.load({
         maxHeight: 168,
         overflowY: 'auto',
       },
+      warnBox: {
+        margin: '6px 0',
+        fontSize: 12,
+        color: 'var(--dsw-alias-status-danger, #d33)',
+        lineHeight: 1.6,
+        whiteSpace: 'pre-wrap',
+        wordBreak: 'break-word',
+      },
+      sectionTitle: { margin: '18px 0 6px', fontSize: 13.5, fontWeight: 600 },
+      sectionHead: {
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: 12,
+        margin: '18px 0 6px',
+        flexWrap: 'wrap',
+      },
+      sectionTitleFlat: { margin: 0, fontSize: 13.5, fontWeight: 600 },
       joinChipBig: {
         fontSize: 12,
         lineHeight: '18px',
@@ -1134,6 +1168,211 @@ window.__ModuleLoader__.load({
                   ? h('p', { style: S.err }, t(cfg.emptyKey))
                   : h('span', {}),
             h('div', { style: { display: 'flex', gap: 8, alignItems: 'center' } }, buttons),
+          ),
+        )
+      }
+    }
+
+    /**
+     * 思考总纲：正文一框、规则段一框。
+     * 规则段跟着规则表自动生成，也能直接改；锚点两行留在正文里，保存时把规则段填进去。
+     */
+    function createThoughtflowEditor(t) {
+      var BEGIN_MARK = '<!-- BEGIN sansan:rules -->'
+      var END_MARK = '<!-- END sansan:rules -->'
+
+      function hasAnchor(text) {
+        var begin = text.indexOf(BEGIN_MARK)
+        var end = text.indexOf(END_MARK)
+        return begin >= 0 && end > begin
+      }
+
+      return function ThoughtflowEditor() {
+        var snapState = React.useState(null)
+        var snap = snapState[0]
+        var setSnap = snapState[1]
+
+        var bodyState = React.useState('')
+        var body = bodyState[0]
+        var setBody = bodyState[1]
+
+        var rulesState = React.useState('')
+        var rules = rulesState[0]
+        var setRules = rulesState[1]
+
+        var busyState = React.useState(true)
+        var busy = busyState[0]
+        var setBusy = busyState[1]
+
+        var noticeState = React.useState('')
+        var notice = noticeState[0]
+        var setNotice = noticeState[1]
+
+        var errorState = React.useState('')
+        var error = errorState[0]
+        var setError = errorState[1]
+
+        var ready = snap !== null
+        var dirty = ready && (body !== snap.text || rules !== snap.rules)
+        var anchorOk = hasAnchor(body)
+
+        function adopt(data) {
+          setSnap(data)
+          setBody(data.text || '')
+          setRules(data.rules || '')
+        }
+
+        function load() {
+          setBusy(true)
+          setError('')
+          setNotice('')
+          readJson(API_THOUGHTFLOW)
+            .then(function (data) {
+              if (!data || data.ok !== true) throw new Error((data && data.error) || 'bad response')
+              adopt(data)
+            })
+            .catch(function (err) {
+              setError(fill(t('load_failed'), 'msg', (err && err.message) || String(err)))
+            })
+            .then(function () {
+              setBusy(false)
+            })
+        }
+
+        React.useEffect(function () {
+          load()
+        }, [])
+
+        function save() {
+          if (!anchorOk) {
+            setError(t('thoughtflow_anchor_missing'))
+            return
+          }
+          if (rules.trim() === '') {
+            setError(t('thoughtflow_rules_empty'))
+            return
+          }
+          setBusy(true)
+          setError('')
+          setNotice('')
+          fetch(API_THOUGHTFLOW, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ text: body, rules: rules }),
+          })
+            .then(function (res) {
+              return res.json()
+            })
+            .then(function (data) {
+              if (!data || data.ok !== true) throw new Error((data && data.error) || 'bad response')
+              adopt(data)
+              var text = fill(t('saved'), 'rev', data.revision)
+              if (data.backup) text = text + ' ' + fill(t('backup'), 'path', data.backup)
+              setNotice(text)
+            })
+            .catch(function (err) {
+              setError(fill(t('save_failed'), 'msg', (err && err.message) || String(err)))
+            })
+            .then(function () {
+              setBusy(false)
+            })
+        }
+
+        function reload() {
+          if (dirty && typeof window !== 'undefined' && !window.confirm(t('reload_confirm'))) return
+          load()
+        }
+
+        function regenerate() {
+          if (!ready) return
+          setRules(snap.defaultRules || '')
+          setNotice(t('thoughtflow_rules_regenerated'))
+          setError('')
+        }
+
+        var bodyLines = body === '' ? 0 : body.split('\n').length
+        var rulesLines = rules === '' ? 0 : rules.split('\n').length
+
+        return h(
+          'div',
+          { style: S.card },
+          h('h2', { style: S.title }, t('thoughtflow_title')),
+          h('p', { style: S.sub }, t('thoughtflow_intro')),
+          h('p', { style: S.meta }, t('file_label') + '：' + ((snap && snap.file) || '…')),
+          h(
+            'div',
+            { style: S.row },
+            h(
+              'div',
+              { style: S.counters },
+              h('span', { key: 'bl', style: S.chip }, bodyLines + ' ' + t('lines')),
+              h('span', { key: 'bc', style: S.chip }, body.length + ' ' + t('chars')),
+              h('span', { key: 'rl', style: S.chip }, t('thoughtflow_rules_title') + ' ' + rulesLines + ' ' + t('lines')),
+              snap && snap.revision
+                ? h('span', { key: 'rev', style: S.chip }, t('version') + ' ' + snap.revision)
+                : null,
+              ready ? h('span', { key: 'dirty', style: S.chip }, dirty ? t('dirty') : t('clean')) : null,
+            ),
+          ),
+          h('h3', { style: S.sectionTitle }, t('thoughtflow_body_title')),
+          h('textarea', {
+            style: S.editor,
+            spellCheck: false,
+            value: body,
+            disabled: busy && !ready,
+            onChange: function (event) {
+              setBody(event.target.value)
+              setNotice('')
+              setError('')
+            },
+          }),
+          h('p', { style: anchorOk ? S.meta : S.warnBox }, anchorOk ? t('thoughtflow_body_hint') : t('thoughtflow_anchor_missing')),
+          h('p', { style: S.meta }, t('thoughtflow_anchor_hint')),
+          h(
+            'div',
+            { style: S.sectionHead },
+            h('h3', { style: S.sectionTitleFlat }, t('thoughtflow_rules_title')),
+            h(
+              'button',
+              { style: S.btn, onClick: regenerate, disabled: busy || !ready },
+              t('thoughtflow_rules_regenerate'),
+            ),
+          ),
+          h('p', { style: S.sub }, t('thoughtflow_rules_intro')),
+          h('textarea', {
+            style: Object.assign({}, S.editor, { minHeight: 260 }),
+            spellCheck: false,
+            value: rules,
+            disabled: busy && !ready,
+            onChange: function (event) {
+              setRules(event.target.value)
+              setNotice('')
+              setError('')
+            },
+          }),
+          h('p', { style: S.meta }, t('thoughtflow_rules_hint')),
+          h(
+            'div',
+            { style: S.row },
+            error !== ''
+              ? h('p', { style: S.err }, error)
+              : notice !== ''
+                ? h('p', { style: S.ok }, notice)
+                : h('span', {}),
+            h(
+              'div',
+              { style: { display: 'flex', gap: 8, alignItems: 'center' } },
+              h('button', { style: S.btn, onClick: reload, disabled: busy }, t('reload')),
+              h(
+                'button',
+                {
+                  style: dirty ? S.btnPrimary : S.btn,
+                  onClick: save,
+                  disabled: busy || !dirty || body.trim() === '',
+                },
+                busy ? t('saving') : t('save'),
+              ),
+            ),
           ),
         )
       }
@@ -3218,15 +3457,7 @@ window.__ModuleLoader__.load({
       ctx.effect(() => ctx.locale.register(NS, { zh: zh, en: en }), 'dsh-sansan-humanize: dictionaries')
       var t = ctx.locale.bind(NS)
 
-      var ThoughtflowEditor = createEditor(t, {
-        api: API_THOUGHTFLOW,
-        titleKey: 'thoughtflow_title',
-        introKey: 'thoughtflow_intro',
-        hintKey: 'thoughtflow_hint',
-        emptyKey: 'thoughtflow_empty',
-        canReset: false,
-        showSource: false,
-      })
+      var ThoughtflowEditor = createThoughtflowEditor(t)
       var PromptEditor = createEditor(t, {
         api: API_PROMPT,
         titleKey: 'prompt_title',

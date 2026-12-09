@@ -264,3 +264,13 @@
 - 拖拽只有两种 level：`token`（整串里挪位置）和 `item`（关键词块内部挪关键词），都要带上 `data-drop`/`data-path`/`data-index`/`data-axis`，`path` 用 token 下标或 `''`。
 - 「且/或」是能点的卡片，点一下就地切换，不用再开组设置弹窗；`renderGroupModal` 整段删了。
 - 两次校验分层：先 `parseTokens`（结构对不对），再 `POST /rules/check`（`validateRules` 那套语义，外加空块、只有通配符、句首句尾不许用不限字数的通配符）。主人在 2026-12-09 点出过这个分法，照它写的。
+
+### 10.5 思考总纲拆两框（0.17.0）
+
+- 设置页那块「思考总纲」不再是一个大框，拆成两框：**正文**（`thoughtflow_body_title`）与**规则段**（`thoughtflow_rules_title`）。组件是 `client.js` 里的 `createThoughtflowEditor(t)`，替换掉原来 `createEditor(t, {api: API_THOUGHTFLOW, ...})` 那套。
+- 宿主 `thoughtflowSnapshot()` 多返回三项：`rules`（锚点之间那段，首尾空行已归一）、`defaultRules`（`generateRulesPrompt(effectiveRules())`）、`hasAnchor`。`saveThoughtflow(raw, rawRules)` 第二参数就是第二框的内容，写盘前替换锚点之间。
+- **保存硬校验**：正文里必须同时有 `<!-- BEGIN sansan:rules -->` 与 `<!-- END sansan:rules -->` 且 BEGIN 在前，缺了直接 400，客户端在发请求前也先拦一次，红字提示在正文框下方实时显示。
+- `lib/rule-model.js` 新增 `RULES_FOOTER`：命中就改那句、例外（banned[] 写法）、排版、检查范围。`generateRulesPrompt` 一律在规则行后接这一段，规则表为空时只输出这一段，不再返回空串。
+- `lib/thoughtflow.md` 里原来手写在锚点外的「例外 / 排版 / 检查范围」三段已挪进锚点内，跟生成结果对齐；以后改这几段只改 `RULES_FOOTER`，别回头去手改 md，否则下次保存会被生成结果覆盖。
+- 两框共用一个 POST：`{ text: 正文, rules: 规则段 }`。只传 `text` 也能存（老行为），rules 缺省就不动锚点内容。
+
