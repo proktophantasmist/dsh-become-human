@@ -893,6 +893,16 @@ window.__ModuleLoader__.load({
         fontVariantNumeric: 'tabular-nums',
         marginRight: 2,
       },
+      noticeBox: {
+        margin: '8px 0 0',
+        fontSize: 12,
+        color: 'var(--dsw-alias-label-tertiary)',
+        lineHeight: 1.6,
+        whiteSpace: 'pre-wrap',
+        wordBreak: 'break-word',
+        maxHeight: 168,
+        overflowY: 'auto',
+      },
       joinChipBig: {
         fontSize: 12,
         lineHeight: '18px',
@@ -2002,6 +2012,59 @@ window.__ModuleLoader__.load({
         }
 
         /** 把 token 串解析回表达式树，顺手把语法问题攒成 errors。 */
+        /** 只看积木串的骨架，一次把结构上的问题全挑出来，不因为头一处断了就停。 */
+        function checkTokens(tokens) {
+          var errors = []
+          var stack = []
+          var expectItem = true
+          for (var i = 0; i < tokens.length; i += 1) {
+            var tk = tokens[i]
+            if (expectItem) {
+              if (tk.kind === 'term') {
+                expectItem = false
+                continue
+              }
+              if (tk.kind === 'paren') {
+                stack.push(i)
+                continue
+              }
+              if (tk.kind === 'close') {
+                if (!stack.length) errors.push('第 ' + (i + 1) + ' 块的右括号没配上左括号')
+                else errors.push('第 ' + (stack.pop() + 1) + ' 块的括号里空着')
+                expectItem = false
+                continue
+              }
+              errors.push('第 ' + (i + 1) + ' 块多了一个连接词')
+              continue
+            }
+            if (tk.kind === 'join') {
+              expectItem = true
+              continue
+            }
+            if (tk.kind === 'close') {
+              if (!stack.length) errors.push('第 ' + (i + 1) + ' 块的右括号没配上左括号')
+              else {
+                stack.pop()
+                expectItem = false
+              }
+              continue
+            }
+            errors.push('第 ' + (i + 1) + ' 块前面没有连接词')
+            if (tk.kind === 'paren') {
+              stack.push(i)
+              expectItem = true
+              continue
+            }
+            expectItem = false
+          }
+          if (expectItem) {
+            if (stack.length) errors.push('第 ' + (stack.pop() + 1) + ' 块的括号里空着')
+            else errors.push('末尾空着')
+          }
+          while (stack.length) errors.push('第 ' + (stack.pop() + 1) + ' 块的左括号没配上右括号')
+          return errors
+        }
+
         function parseTokens(tokens) {
           var i = 0
           var errors = []
@@ -2166,9 +2229,14 @@ window.__ModuleLoader__.load({
             setBackup(null)
             return
           }
+          var structural = checkTokens(tokensRef.current || [])
+          if (structural.length) {
+            setNotice(fill(t('rules_check_failed'), 'msg', structural.join('\n')))
+            return
+          }
           var parsed = parseTokens(tokensRef.current || [])
           if (parsed.errors.length) {
-            setNotice(fill(t('rules_check_failed'), 'msg', parsed.errors.join('；')))
+            setNotice(fill(t('rules_check_failed'), 'msg', parsed.errors.join('\n')))
             return
           }
           var nextRule = Object.assign({}, rule, { expr: parsed.expr })
@@ -2186,7 +2254,7 @@ window.__ModuleLoader__.load({
             })
             .then(function (data) {
               if (data && data.ok === false) {
-                setNotice(fill(t('rules_check_failed'), 'msg', (data.errors || []).join('；')))
+                setNotice(fill(t('rules_check_failed'), 'msg', (data.errors || []).join('\n')))
               }
             })
             .catch(function () {})
@@ -2857,7 +2925,7 @@ window.__ModuleLoader__.load({
             'div',
             { style: S.editBox },
             head,
-            notice ? h('p', { style: S.ruleHint }, notice) : null,
+            notice ? h('p', { style: S.noticeBox }, notice) : null,
             moreSettings,
             h('p', { style: S.ruleHint }, t('rules_workspace_hint')),
             h(
@@ -2993,7 +3061,7 @@ window.__ModuleLoader__.load({
             ),
             h('p', { style: S.sub }, t('rules_intro')),
             h('p', { style: status === 'failed' ? S.err : S.ok }, headText),
-            notice ? h('p', { style: S.ruleHint }, notice) : null,
+            notice ? h('p', { style: S.noticeBox }, notice) : null,
           ),
           status === 'ready' ? probeBox : null,
           status === 'ready' ? list : null,
@@ -3175,3 +3243,4 @@ window.__ModuleLoader__.load({
     return module.exports
   },
 })
+
