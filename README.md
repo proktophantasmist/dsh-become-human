@@ -6,7 +6,7 @@
 2. **出口检查**：在 `llm/stream` 外面接住每一次模型调用的流，认出要开口跟人说的话就把第一稿按住，判它合格不合格；不合格就不放出去，插件自己发一次独立的改稿请求把它改好，只把改好的那版放出去。
 3. **退稿计数**：会话头右侧常驻一枚小徽标，显示这个会话上一轮退稿几次。
 
-设置页「大肥鱼变人」分两个标签页：**设置**管思考总纲、改稿提示词、改稿路线、不审稿的工作区、上一轮统计；**规则**管整张规则表。
+设置页「大肥鱼变人」分两个标签页：**设置**管思考总纲、改稿提示词、模型选择、不审稿的工作区、上一轮统计；**规则**管整张规则表。
 
 ## 目录
 
@@ -65,7 +65,8 @@
 | GET/POST | `/api/dsh-sansan-humanize/thoughtflow` | 读/存思考总纲，正文与规则段分两个字段；存之前自动备份 |
 | GET/POST | `/api/dsh-sansan-humanize/prompt` | 读/存改稿提示词；`{ "reset": true }` 回内置默认 |
 | GET | `/api/dsh-sansan-humanize/stats` | 某个会话上一轮退稿次数、时间、最后一版挑中的规则（带 `?sessionId=`，不带就给最近一次） |
-| GET/POST | `/api/dsh-sansan-humanize/config` | 读/存改稿路线（`rewriteProvider` / `rewriteModel` / `rewriteReasoningEffort`）；存之前按白名单校验，不合的回退默认 |
+| GET | `/api/dsh-sansan-humanize/models` | 从 DSH 现读提供方与模型，每个模型带上它支持的思考档和默认档，给设置页那三个下拉用 |
+| GET/POST | `/api/dsh-sansan-humanize/config` | 读/存模型选择（`rewriteProvider` / `rewriteModel` / `rewriteReasoningEffort`）；三项只挡空串和形状不对的值，认不认得这条线、这个模型、这一档由 DSH 决定 |
 | GET/POST | `/api/dsh-sansan-humanize/workspaces` | 读/存不做出口检查的工作区名单 |
 | GET/POST | `/api/dsh-sansan-humanize/rules` | 读/存整张规则表 |
 | POST | `/api/dsh-sansan-humanize/rules/try` | 试跑一段文本，返回命中了哪几条、命中几次 |
@@ -90,6 +91,7 @@ profile 里以 link 装（`dsh plugin add link:<本目录>`），热加载，改
 
 从新到旧。
 
+- 0.18.21 思考强度也按模型读了：原先那张卡固定摆五档，有的线只认三档、有的多两档，选错了就退回去。现在每换一个模型，强度下拉跟着换成这个模型真正支持的档位，模型自己标的那一档后面挂「（默认）」，存档里那一档不认时自动落到默认档。模型目录里读不出来时退到常见五档，不会空着。
 - 0.18.20 「改稿路线」改成「模型选择」：那张卡换成三个下拉（提供方、模型、思考强度），点开就是一个列表，跟系统菜单一个手感。可选项不再写死两条线两个模型，改成从 DSH 的 llm 服务现读，主程序装了什么这里就能选什么，新加一条线或一个模型，刷新这页就看得见。换提供方时模型自动跟到这条线的第一个，换模型时思考档要是它不认，跟着退到第一档。
 - 0.18.19 插件中心也认这个名字：新增 `locale/zh.json` 与 `locale/en.json`，用 `meta.title` / `meta.description` 给插件中心和设置页提供可读的名字与简介，插件中心不再露出包名，也不再把更新记录当简介铺出来。规则页标题从「出口检查规则」改成「审稿规则」。包名依旧不动，想要一份包名就叫 `dsh-become-human` 的，等这版稳下来再发。
 - 0.18.18 改名叫「大肥鱼变人」：设置页那一栏和 README 标题都换成这个名字，英文侧叫 **Become Human**。工作区说明里「跳过出口检查」改成「不做检查」，免得新名字底下还留着旧称呼。包名、入口 id、接口路径暂时不动。

@@ -119,13 +119,16 @@ window.__ModuleLoader__.load({
       model_pro: 'V4 Pro（速度较慢、效果更稳）',
       effort_label: '思考强度',
       effort_off: '关闭',
-      effort_low: '低（默认）',
+      effort_minimal: '最小',
+      effort_low: '低',
       effort_medium: '中',
       effort_high: '高',
+      effort_xhigh: '很高',
       effort_max: '最高',
+      effort_default_mark: '（默认）',
       config_catalog_loading: '正在读取模型目录…',
       config_catalog_failed: '读不到模型目录，暂时只有当前选中这一项；主程序那边装好之后刷新这页再来。',
-      config_catalog_hint: '选项从 DSH 里读，主程序加了新的提供方或模型，刷新这页就能看见。',
+      config_catalog_hint: '选项和思考强度都从 DSH 里读，换了模型能选的档也跟着换；主程序加了新的提供方或模型，刷新这页就能看见。',
       config_load_failed: '读取失败：{msg}',
       config_save_failed: '保存失败：{msg}',
       config_saved: '已保存，下一轮生效。',
@@ -330,13 +333,16 @@ window.__ModuleLoader__.load({
       model_pro: 'V4 Pro (slower, more stable)',
       effort_label: 'Thinking',
       effort_off: 'Off',
-      effort_low: 'Low (default)',
+      effort_minimal: 'Minimal',
+      effort_low: 'Low',
       effort_medium: 'Medium',
       effort_high: 'High',
+      effort_xhigh: 'XHigh',
       effort_max: 'Max',
+      effort_default_mark: ' (default)',
       config_catalog_loading: 'Reading the model catalog…',
       config_catalog_failed: 'The catalog could not be read, so only the current pick is listed. Install it in the main app, then reload this page.',
-      config_catalog_hint: 'Options come from DSH; after the main app gains a provider or model, reload this page to see it.',
+      config_catalog_hint: 'Options and thinking levels both come from DSH: switching models changes the levels offered. After the main app gains a provider or model, reload this page to see it.',
       config_load_failed: 'Load failed: {msg}',
       config_save_failed: 'Save failed: {msg}',
       config_saved: 'Saved. Active from the next turn.',
@@ -1690,9 +1696,11 @@ window.__ModuleLoader__.load({
         var MODEL_LABELS = { 'deepseek-flash': t('model_flash'), 'deepseek-v4-pro': t('model_pro') }
         var EFFORT_LABELS = {
           off: t('effort_off'),
+          minimal: t('effort_minimal'),
           low: t('effort_low'),
           medium: t('effort_medium'),
           high: t('effort_high'),
+          xhigh: t('effort_xhigh'),
           max: t('effort_max'),
         }
 
@@ -1716,6 +1724,13 @@ window.__ModuleLoader__.load({
           }
         }
         var efforts = picked.efforts && picked.efforts.length ? picked.efforts : ['off', 'low', 'medium', 'high', 'max']
+        // 存档里那一档这条模型不认时，下拉上摆模型自己给的默认档，再退到第一档。
+        var shownEffort =
+          efforts.indexOf(effort) !== -1
+            ? effort
+            : picked.defaultEffort && efforts.indexOf(picked.defaultEffort) !== -1
+              ? picked.defaultEffort
+              : efforts[0]
 
         function findById(list, id) {
           for (var i = 0; i < list.length; i += 1) {
@@ -1753,12 +1768,14 @@ window.__ModuleLoader__.load({
           save(first && first !== model ? { rewriteProvider: id, rewriteModel: first } : { rewriteProvider: id })
         }
 
-        // 换模型时如果当前思考档这条模型不认，顺手退到它支持的第一档。
+        // 换模型时如果当前思考档这条模型不认，退到它自己的默认档，没有才用第一档。
         function pickModel(id) {
           var next = findById(models, id)
           var allowed = next && next.efforts && next.efforts.length ? next.efforts : null
           if (allowed && allowed.indexOf(effort) === -1) {
-            save({ rewriteModel: id, rewriteReasoningEffort: allowed[0] })
+            var fallback =
+              next.defaultEffort && allowed.indexOf(next.defaultEffort) !== -1 ? next.defaultEffort : allowed[0]
+            save({ rewriteModel: id, rewriteReasoningEffort: fallback })
           } else {
             save({ rewriteModel: id })
           }
@@ -1808,10 +1825,11 @@ window.__ModuleLoader__.load({
                   ),
                   picker(
                     t('effort_label'),
-                    effort,
+                    shownEffort,
                     efforts,
                     function (id) {
-                      return EFFORT_LABELS[id] || id
+                      var label = EFFORT_LABELS[id] || id
+                      return id === picked.defaultEffort ? label + t('effort_default_mark') : label
                     },
                     pickEffort,
                   ),

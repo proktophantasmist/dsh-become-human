@@ -347,6 +347,22 @@
 - 实测：`GET /models` 回来 4 个提供方 —— deepseek-official（2 个模型）、deepseek-account（2）、opencode-go（32）、minimax-cn（MiniMax-M4），`current` 三个字段与磁盘一致。`POST /config` 存 `opencode-go / glm-5.3 / medium` 成功并落盘，随后还原成 `deepseek-official / deepseek-flash / low`，磁盘核对一致。
 - **已知边界**：`listModels` 不返回思考档，所以强度下拉固定给标准五档，模型到底认哪几档它不说；真选到不支持的档，请求报错后走已有的兜底（放第一稿），不会把对话卡死。
 
+### 10.13 思考强度也按模型读（0.18.21）
+
+- 主人 2026-12-09 的原话：「嗯，强度也要读得出来哦」。10.12 里那句「已知边界」被这一句顶掉了。
+- 摸字段名：`listModels` 返回的模型对象只有 `provider / id / name / inputModalities`，确实没有档位；档位在 `ctx.llm.resolveModelInfo(provider, model)` 的返回值里，长这样 ——
+  ```json
+  { "reasoning": { "efforts": [{ "id": "off", "name": "Off", "description": "…" }], "defaultEffort": "high" } }
+  ```
+  所以是「列表拿名字、能力表拿档位」两趟。
+- 服务端：`readEffortList(holder)` 按 `reasoningEfforts / reasoning_efforts / efforts / effortLevels / reasoningLevels / levels` 几个候选键认数组，档项取 `id/key/value/effort/name` 里第一个非空；`readEffortsFrom(model)` 先看模型本身，没有再钻 `model.reasoning`。`resolveEfforts(ctx, provider, model)` 走 `resolveModelInfo`，按 `provider|model` 缓存五分钟，键位在 `info.reasoning` → `info` → `info.model.reasoning` → `info.model` → `info.capabilities` 里依次找。目录里每个模型都填 `efforts` 与 `defaultEffort` 两个字段。
+- 配置校验：`REWRITE_EFFORTS` 白名单整条删掉，`rewriteReasoningEffort` 跟提供方、模型一样只过 `cleanName`。理由很硬 —— 各线档位根本不一样（deepseek 是 off/low/high/max，opencode-go 有的多出 minimal、xhigh，minimax 没有 off），固定名单既挡新档也挡旧档，DSH 才是唯一事实源。
+- 前端：`EFFORT_LABELS` 补 `minimal`（最小/Minimal）与 `xhigh`（很高/XHigh）；新增 `effort_default_mark` 键，下拉里模型自己标的默认档后面挂「（默认）」，模型没给就不挂。存档里那一档这条模型不认时，`shownEffort` 落到 `defaultEffort`，再没有才落第一档，下拉不会出现「值不在选项里」的半空白状态。`pickModel` 换模型时同样优先落默认档。
+- 文案：`effort_low` 去掉「（默认）」后缀（默认档现在由每条线自己定，写死在「低」上是错的）；`config_catalog_hint` 改成说明强度也按模型走。
+- 实测：`GET /models` 一次性回来 4 条线，deepseek-flash `[off,low,high,max] default=high`、claude-haiku-5-5 `[off,minimal,low,medium,high,xhigh,max]`、MiniMax-M4 `[low,medium,high,xhigh,max]`；全量 34 个模型解析耗时 353ms，之后五分钟走缓存。`POST /config` 存 `xhigh` 成功落盘（旧白名单会把它退回 low），随后还原成 `deepseek-account / deepseek-flash / low`，磁盘核对一致。
+- 临时探针：为了摸 `resolveModelInfo` 的真实长相，`handleModels` 里挂过一个 `?probe=1` 的分支把 `Object.keys` 和原始对象倒出来，摸清后整段删干净，正式响应里只剩 `ok / providers / current`。
+
+
 
 
 
