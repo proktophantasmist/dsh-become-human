@@ -81,7 +81,6 @@ window.__ModuleLoader__.load({
       reset_confirm: '恢复为内置默认内容？当前自定义内容将备份保存。',
       reset_done: '已恢复为内置默认内容。',
       dirty: '有未保存的修改',
-      clean: '与磁盘一致',
       backup: '旧版本已备份至 {path}',
 
       stats_title: '上一轮退稿',
@@ -291,7 +290,6 @@ window.__ModuleLoader__.load({
       reset_confirm: 'Restore the built-in default? Your custom copy is kept as a backup.',
       reset_done: 'Restored the built-in default.',
       dirty: 'Unsaved changes',
-      clean: 'In sync with disk',
       backup: 'Previous version backed up to {path}',
 
       stats_title: 'Last turn',
@@ -1038,12 +1036,12 @@ window.__ModuleLoader__.load({
             ),
           )
         }
-        if (ready) {
+        if (ready && dirty) {
           counters.push(
             h(
               'span',
               { key: 'dirty', style: Object.assign({}, S.counterChip, { marginLeft: 'auto' }) },
-              dirty ? t('dirty') : t('clean'),
+              t('dirty'),
             ),
           )
         }
@@ -1247,11 +1245,11 @@ window.__ModuleLoader__.load({
               snap && snap.revision
                 ? h('span', { key: 'rev', style: S.counterChip }, t('version') + ' ' + snap.revision)
                 : null,
-              ready
+              ready && dirty
                 ? h(
                     'span',
                     { key: 'dirty', style: Object.assign({}, S.counterChip, { marginLeft: 'auto' }) },
-                    dirty ? t('dirty') : t('clean'),
+                    t('dirty'),
                   )
                 : null,
             ),
