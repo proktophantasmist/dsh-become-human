@@ -33,6 +33,7 @@ window.__ModuleLoader__.load({
     var API_STATS = '/api/dsh-sansan-humanize/stats'
     var API_WORKSPACES = '/api/dsh-sansan-humanize/workspaces'
     var API_CONFIG = '/api/dsh-sansan-humanize/config'
+    var API_MODELS = '/api/dsh-sansan-humanize/models'
     var API_RULES = '/api/dsh-sansan-humanize/rules'
     var API_RULES_TRY = '/api/dsh-sansan-humanize/rules/try'
     var API_RULES_PREVIEW = '/api/dsh-sansan-humanize/rules/preview'
@@ -110,19 +111,21 @@ window.__ModuleLoader__.load({
       workspace_load_failed: '读取失败：{msg}',
       workspace_save_failed: '保存失败：{msg}',
 
-      config_title: '改稿路线',
-      config_intro: '改稿请求使用的路线、模型与思考强度。默认使用 DeepSeek API Key、V4.1 Flash、低思考强度，与主会话的路线相互独立。',
-      route_label: '路线',
-      route_official: 'DeepSeek API Key',
-      route_account: 'DeepSeek 账号',
+      config_title: '模型选择',
+      config_intro: '改稿请求使用哪条线的哪个模型、想多深。可选项从 DSH 里现读，装了什么就能选什么；与主会话的选择互不影响。',
+      route_label: '提供方',
       model_label: '模型',
       model_flash: 'V4.1 Flash（速度快、成本低）',
       model_pro: 'V4 Pro（速度较慢、效果更稳）',
       effort_label: '思考强度',
       effort_off: '关闭',
       effort_low: '低（默认）',
+      effort_medium: '中',
       effort_high: '高',
       effort_max: '最高',
+      config_catalog_loading: '正在读取模型目录…',
+      config_catalog_failed: '读不到模型目录，暂时只有当前选中这一项；主程序那边装好之后刷新这页再来。',
+      config_catalog_hint: '选项从 DSH 里读，主程序加了新的提供方或模型，刷新这页就能看见。',
       config_load_failed: '读取失败：{msg}',
       config_save_failed: '保存失败：{msg}',
       config_saved: '已保存，下一轮生效。',
@@ -319,19 +322,21 @@ window.__ModuleLoader__.load({
       workspace_load_failed: 'Load failed: {msg}',
       workspace_save_failed: 'Save failed: {msg}',
 
-      config_title: 'Rewrite route',
-      config_intro: 'The route, model, and thinking level used for the rewrite request. Defaults to the DeepSeek API key, V4.1 Flash, and low thinking, independent of the main session route.',
-      route_label: 'Route',
-      route_official: 'DeepSeek API key',
-      route_account: 'DeepSeek account',
+      config_title: 'Model',
+      config_intro: 'Which provider, model, and thinking level the rewrite request uses. Options are read from DSH, so whatever is installed can be picked; the main session keeps its own choice.',
+      route_label: 'Provider',
       model_label: 'Model',
       model_flash: 'V4.1 Flash (faster, lower cost)',
       model_pro: 'V4 Pro (slower, more stable)',
       effort_label: 'Thinking',
       effort_off: 'Off',
       effort_low: 'Low (default)',
+      effort_medium: 'Medium',
       effort_high: 'High',
       effort_max: 'Max',
+      config_catalog_loading: 'Reading the model catalog…',
+      config_catalog_failed: 'The catalog could not be read, so only the current pick is listed. Install it in the main app, then reload this page.',
+      config_catalog_hint: 'Options come from DSH; after the main app gains a provider or model, reload this page to see it.',
       config_load_failed: 'Load failed: {msg}',
       config_save_failed: 'Save failed: {msg}',
       config_saved: 'Saved. Active from the next turn.',
@@ -881,7 +886,6 @@ window.__ModuleLoader__.load({
       statsLine: { margin: 0, fontSize: 15, fontWeight: 600, color: 'var(--dsw-alias-label-primary)' },
       optRow: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
       optLabel: { fontSize: 12, color: 'var(--dsw-alias-label-tertiary)', minWidth: 64 },
-      optBtns: { display: 'flex', gap: 8, flexWrap: 'wrap' },
       noteText: {
         margin: '6px 0 0',
         paddingLeft: 8,
@@ -1624,6 +1628,25 @@ window.__ModuleLoader__.load({
           load()
         }, [])
 
+        var catalogState = React.useState({ loading: true, providers: [] })
+        var catalog = catalogState[0]
+        var setCatalog = catalogState[1]
+
+        // 可选项从 DSH 现读：主程序装了什么，这里下拉就能选什么。
+        React.useEffect(function () {
+          readJson(API_MODELS)
+            .then(function (body) {
+              if (!body || body.ok !== true) throw new Error((body && body.error) || 'bad response')
+              setCatalog({
+                loading: false,
+                providers: Array.isArray(body.providers) ? body.providers : [],
+              })
+            })
+            .catch(function () {
+              setCatalog({ loading: false, providers: [] })
+            })
+        }, [])
+
         function save(patch) {
           setView(function (prev) {
             return Object.assign({}, prev, { busy: true, error: '', notice: '' })
@@ -1664,28 +1687,85 @@ window.__ModuleLoader__.load({
         var model = typeof cfg.rewriteModel === 'string' ? cfg.rewriteModel : 'deepseek-flash'
         var effort = typeof cfg.rewriteReasoningEffort === 'string' ? cfg.rewriteReasoningEffort : 'low'
 
-        function choice(key, active, label, onClick) {
-          return h(
-            'button',
-            {
-              key: key,
-              style: active ? S.btnPrimary : S.btn,
-              disabled: view.busy || view.loading,
-              onClick: function () {
-                if (!active) onClick()
-              },
-            },
-            label,
-          )
+        var MODEL_LABELS = { 'deepseek-flash': t('model_flash'), 'deepseek-v4-pro': t('model_pro') }
+        var EFFORT_LABELS = {
+          off: t('effort_off'),
+          low: t('effort_low'),
+          medium: t('effort_medium'),
+          high: t('effort_high'),
+          max: t('effort_max'),
         }
 
-        function line(label, buttons) {
+        // 目录读不到时也留一条退路：把当前选中的那项自己摆进下拉，别让人对着空列表。
+        var providers = catalog.providers.length
+          ? catalog.providers
+          : [{ id: route, label: route, models: [{ id: model, label: model, efforts: [] }] }]
+        var current = providers[0]
+        for (var pi = 0; pi < providers.length; pi += 1) {
+          if (providers[pi].id === route) {
+            current = providers[pi]
+            break
+          }
+        }
+        var models = current.models && current.models.length ? current.models : [{ id: model, label: model, efforts: [] }]
+        var picked = models[0]
+        for (var mi = 0; mi < models.length; mi += 1) {
+          if (models[mi].id === model) {
+            picked = models[mi]
+            break
+          }
+        }
+        var efforts = picked.efforts && picked.efforts.length ? picked.efforts : ['off', 'low', 'medium', 'high', 'max']
+
+        function findById(list, id) {
+          for (var i = 0; i < list.length; i += 1) {
+            if (list[i].id === id) return list[i]
+          }
+          return null
+        }
+
+        function picker(label, value, ids, labelOf, onChange) {
           return h(
             'div',
             { style: S.optRow },
             h('span', { style: S.optLabel }, label),
-            h('div', { style: S.optBtns }, buttons),
+            h(
+              'select',
+              {
+                style: S.select,
+                value: value,
+                disabled: view.busy || view.loading,
+                onChange: function (event) {
+                  onChange(event.target.value)
+                },
+              },
+              ids.map(function (id) {
+                return h('option', { key: id, value: id }, labelOf(id))
+              }),
+            ),
           )
+        }
+
+        // 换提供方时模型得跟着换，否则会留下一条「这条线上没有的模型」的配置。
+        function pickProvider(id) {
+          var next = findById(providers, id)
+          var first = next && next.models && next.models.length ? next.models[0].id : ''
+          save(first && first !== model ? { rewriteProvider: id, rewriteModel: first } : { rewriteProvider: id })
+        }
+
+        // 换模型时如果当前思考档这条模型不认，顺手退到它支持的第一档。
+        function pickModel(id) {
+          var next = findById(models, id)
+          var allowed = next && next.efforts && next.efforts.length ? next.efforts : null
+          if (allowed && allowed.indexOf(effort) === -1) {
+            save({ rewriteModel: id, rewriteReasoningEffort: allowed[0] })
+          } else {
+            save({ rewriteModel: id })
+          }
+        }
+
+        function pickEffort(id) {
+          save({ rewriteReasoningEffort: id })
         }
 
         return h(
@@ -1701,45 +1781,45 @@ window.__ModuleLoader__.load({
                 h(
                   'div',
                   { style: S.wraplines },
-                  line(
+                  picker(
                     t('route_label'),
-                    [
-                      choice('route-official', route === 'deepseek-official', t('route_official'), function () {
-                        save({ rewriteProvider: 'deepseek-official' })
-                      }),
-                      choice('route-account', route === 'deepseek-account', t('route_account'), function () {
-                        save({ rewriteProvider: 'deepseek-account' })
-                      }),
-                    ],
+                    current.id,
+                    providers.map(function (item) {
+                      return item.id
+                    }),
+                    function (id) {
+                      var hit = findById(providers, id)
+                      return (hit && hit.label) || id
+                    },
+                    pickProvider,
                   ),
-                  line(
+                  picker(
                     t('model_label'),
-                    [
-                      choice('model-flash', model === 'deepseek-flash', t('model_flash'), function () {
-                        save({ rewriteModel: 'deepseek-flash' })
-                      }),
-                      choice('model-pro', model === 'deepseek-v4-pro', t('model_pro'), function () {
-                        save({ rewriteModel: 'deepseek-v4-pro' })
-                      }),
-                    ],
+                    picked.id,
+                    models.map(function (item) {
+                      return item.id
+                    }),
+                    function (id) {
+                      if (MODEL_LABELS[id]) return MODEL_LABELS[id]
+                      var hit = findById(models, id)
+                      return (hit && hit.label) || id
+                    },
+                    pickModel,
                   ),
-                  line(
+                  picker(
                     t('effort_label'),
-                    [
-                      choice('effort-off', effort === 'off', t('effort_off'), function () {
-                        save({ rewriteReasoningEffort: 'off' })
-                      }),
-                      choice('effort-low', effort === 'low', t('effort_low'), function () {
-                        save({ rewriteReasoningEffort: 'low' })
-                      }),
-                      choice('effort-high', effort === 'high', t('effort_high'), function () {
-                        save({ rewriteReasoningEffort: 'high' })
-                      }),
-                      choice('effort-max', effort === 'max', t('effort_max'), function () {
-                        save({ rewriteReasoningEffort: 'max' })
-                      }),
-                    ],
+                    effort,
+                    efforts,
+                    function (id) {
+                      return EFFORT_LABELS[id] || id
+                    },
+                    pickEffort,
                   ),
+                  catalog.loading
+                    ? h('p', { style: S.meta }, t('config_catalog_loading'))
+                    : catalog.providers.length === 0
+                      ? h('p', { style: S.meta }, t('config_catalog_failed'))
+                      : h('p', { style: S.meta }, t('config_catalog_hint')),
                 ),
                 view.error !== ''
                   ? h('p', { style: S.err }, view.error)

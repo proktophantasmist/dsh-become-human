@@ -336,5 +336,17 @@
 - 规则页标题：`rules_title` zh `出口检查规则` → `审稿规则`，en `Outbound check rules` → `Review rules`。
 - locale 是现读文件，改完不用重装；保险起见在插件中心关一次再开一次，让清单重新读一遍。
 
+### 10.12 「改稿路线」改成「模型选择」走下拉，选项从 DSH 现读（0.18.20）
+
+- 主人 2026-12-09 的原话：ui 里【改稿路线】改成【模型选择】，样式改成下拉式菜单像 qq 那样，支持的模型从 dsh 里读取，不要只限制两条路了。
+- 病根：`REWRITE_PROVIDERS = ['deepseek-official','deepseek-account']` 和 `REWRITE_MODELS = ['deepseek-flash','deepseek-v4-pro']` 两个白名单把配置钉死，主程序里装好的 opencode-go、minimax-cn 一条都选不到；`cleanConfig` 拿 `includes` 挑值，写进来别的线会被静默退回默认，看着像"存了没生效"。
+- 服务端改三处：白名单换成 `cleanName`（只挡空串、带空格、超过 80 字、不像标识符的值，`^[A-Za-z0-9._:@/-]+$`）；`rewriteReasoningEffort` 的档位从四档扩到 off/low/medium/high/max；新增 `GET /api/dsh-sansan-humanize/models`。
+- `/models` 的动作：`ctx.llm.listProviders()` 拿提供方，再逐个 `ctx.llm.listModels(id)` 拿模型。两家 adapter 的字段名不一样，所以用 `pickField` 按 `id/key/provider/name`、`label/displayName/title/name` 几组候选去认，认不出就跳过那一条，宁可在下拉里少一项，也不往配置里塞 undefined。整个目录缓存五分钟，主程序那边动过之后最迟五分钟刷新页面可见。
+- 前端：三行按钮换成三个 `<select>`（复用已有的 `S.select`，样式本来就是主题 token），卡标题「改稿路线」→「模型选择」，行标签「路线」→「提供方」。换提供方时把模型一起换到这条线的第一个（避免留下"这条线上没有的模型"），换模型时若当前思考档它不认就退到第一档。目录读不到时退化成一条假条目，把当前选中的那项自己摆进下拉，界面上补一句"读不到模型目录"。
+- 删掉 `route_official` / `route_account` 两个死键与 `S.optBtns` 样式键；新增 `effort_medium` 与三条目录状态文案，中英两侧对齐。
+- 实测：`GET /models` 回来 4 个提供方 —— deepseek-official（2 个模型）、deepseek-account（2）、opencode-go（32）、minimax-cn（MiniMax-M4），`current` 三个字段与磁盘一致。`POST /config` 存 `opencode-go / glm-5.3 / medium` 成功并落盘，随后还原成 `deepseek-official / deepseek-flash / low`，磁盘核对一致。
+- **已知边界**：`listModels` 不返回思考档，所以强度下拉固定给标准五档，模型到底认哪几档它不说；真选到不支持的档，请求报错后走已有的兜底（放第一稿），不会把对话卡死。
+
+
 
 
