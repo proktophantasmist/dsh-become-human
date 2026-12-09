@@ -226,6 +226,7 @@ window.__ModuleLoader__.load({
       rules_desc_join_or: '或',
       rules_desc_rate_none: '命中就报',
       rules_desc_rate_all: '每一句都要命中',
+      rules_desc_rate_whole_missing: '整段一处都没有才提醒',
       rules_desc_rate_zero: '一句都不许命中',
       rules_desc_rate_percent: '命中 {a}%~{b}% 的句子',
       rules_desc_rate_count_min: '整篇至少命中 {a} 句',
@@ -455,6 +456,7 @@ window.__ModuleLoader__.load({
       rules_desc_join_or: 'or',
       rules_desc_rate_none: 'fires on any hit',
       rules_desc_rate_all: 'must hit every sentence',
+      rules_desc_rate_whole_missing: 'only when the whole answer has none',
       rules_desc_rate_zero: 'must hit no sentence',
       rules_desc_rate_percent: 'hits {a}%~{b}% of sentences',
       rules_desc_rate_count_min: 'hits at least {a} sentences',
@@ -1946,7 +1948,7 @@ window.__ModuleLoader__.load({
         return pos + dir + ' ' + items
       }
 
-      function describeRate(rate) {
+      function describeRate(rate, exclude) {
         if (!rate) return t('rules_desc_rate_none')
         if (rate.kind === 'count') {
           var min = rate.min == null ? 0 : rate.min
@@ -1957,15 +1959,29 @@ window.__ModuleLoader__.load({
         }
         var lo = rate.min == null ? 0 : rate.min
         var hi = rate.max == null ? 100 : rate.max
-        if (lo === 100 && hi === 100) return t('rules_desc_rate_all')
+        if (lo === 100 && hi === 100) {
+          return exclude ? t('rules_desc_rate_whole_missing') : t('rules_desc_rate_all')
+        }
         return fill(fill(t('rules_desc_rate_percent'), 'a', lo), 'b', hi)
+      }
+
+      function describeDirection(node) {
+        if (!node) return false
+        if (node.type === 'and' || node.type === 'or') return describeDirection((node.children || [])[0])
+        return !!(node.setting && node.setting.direction === 'exclude')
       }
 
       function describeRule(rule) {
         if (!rule) return ''
         var sev = rule.severity === 'red' ? t('rules_desc_sev_red') : t('rules_desc_sev_yellow')
         if (rule.native) return t('rules_native') + ' · ' + sev
-        return describeNode(rule.expr) + ' · ' + describeRate(rule.rate) + ' · ' + sev
+        return (
+          describeNode(rule.expr) +
+          ' · ' +
+          describeRate(rule.rate, describeDirection(rule.expr)) +
+          ' · ' +
+          sev
+        )
       }
 
       return function RulesPanel() {
