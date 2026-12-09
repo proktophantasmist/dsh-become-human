@@ -302,4 +302,12 @@
 - 文案：`config_intro` 去掉「转售路由」「哑」这类黑话；模型两档和思考强度四档改成中性；`rules_intro` 原来写「上方输入框可试跑」，试跑框其实在下面，改对；`thoughtflow_body_hint` 和 `thoughtflow_anchor_hint` 两条并成一条；编辑弹窗里 `rules_workspace_hint` / `rules_drag_hint` / `rules_item_hint` 三条讲同一件事，只留第一条，两处 `title` 属性去掉。
 - README 整份重写：去掉「三三」「主人」这类字眼，目录表和接口表补齐（`lib/rule-model.js`、`lib/rule-engine.js`、`docs/ai-words.md`；`/rules` 那一组五个接口和 `/workspaces`），规则表一节从「红档一条就退、黄档攒两条」改成现在这套可编辑模型，版本线统一从新到旧。`package.json` 的 `description` 里 27 处「（日期 主人XX）」也一并换成「（日期）」，另有两处「三三」换成中性说法。
 
+### 10.8 说明文字去口语、排版分主次（0.18.15）
+
+- 主人 2026-12-09 提的两件事：UI 说明里有口语化和 AI 味；排版要主次分明、美观清晰。功能一律不动。
+- **哪些字不能碰**：`rules_desc_*` 与 `rules_desc_rate_*` 是会写进提示词的规则描述，0.18.x 一整轮都是主人逐条调出来的，改 UI 文案时绕开它们（`rules_desc_rate_percent` 这类只在 `describeRate` 里动态拼键，静态扫会误报成死键）。
+- 文字：`model_flash` / `model_pro` 的「快、便宜」「慢一点，更稳」换成「速度快、成本低」「速度较慢、效果更稳」；统计与徽标统一说「退稿」不再说「被退」；`prompt_empty` / `thoughtflow_stale` / `workspace_intro` 里的「否则」「无法」「不改稿」换掉；`rules_intro` 从三句压成三短句；`thoughtflow_rules_hint` 并进 `thoughtflow_rules_intro`，键和渲染处一起删；en 侧同步（`rules_words_hint` / `rules_exclude_hint` 句首大写）。
+- 排版：次要卡片（统计、工作区、改稿路线）改用 `cardMinor`（透明底、padding 收小）+ `titleMinor`（13px、次级色），跟思考总纲 / 改稿提示词那两张正文卡拉开主次；统计数字改 `statsLine`（15px、600）；改稿路线的三行选项改成 `optRow` + `optLabel` + `optBtns` 对齐；编辑框的说明挪到输入框上方，「有未保存的修改」靠右（`marginLeft: auto`）；规则卡片的补充说明改 `noteText`（左边线引注）；`probeBox` 改 flex 列 + gap，`probeRow` 去掉 marginTop；底部保存条改 sticky 吸底（`bottom: 0` + 背景色 + `zIndex: 5`）。
+- 核对脚本换成 `代码/.temp/dict-check.mjs`（10.7 里写的 `dead-keys.mjs` 已经不在了）：报 zh/en 键数差、只在一侧出现的键、没被 `t('…')` 静态引用的键、没被引用的样式键。动态拼键的八个（`prompt_*` 四个走 `cfg.titleKey`、`rules_desc_rate_percent*`、`rules_preview_failed`、`rules_apply_failed`）是误报，别当死键删。
+
 
