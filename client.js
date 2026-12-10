@@ -135,6 +135,8 @@ window.__ModuleLoader__.load({
       config_load_failed: '读取失败：{msg}',
       config_save_failed: '保存失败：{msg}',
       config_saved: '已保存，下一轮生效。',
+      config_attempts_label: '最高退稿次数',
+      config_attempts_hint: '一轮最多改几遍；到这个次数还脏，就把最后一版放出去，不再重试。填 1–10。',
 
       tab_settings: '设置',
       tab_rules: '规则',
@@ -351,6 +353,8 @@ window.__ModuleLoader__.load({
       config_load_failed: 'Load failed: {msg}',
       config_save_failed: 'Save failed: {msg}',
       config_saved: 'Saved. Active from the next turn.',
+      config_attempts_label: 'Max rewrites',
+      config_attempts_hint: 'How many times one turn may be rewritten; at this count the last draft goes out. Enter 1–10.',
 
       tab_settings: 'Settings',
       tab_rules: 'Rules',
@@ -603,6 +607,15 @@ window.__ModuleLoader__.load({
         color: 'var(--dsw-alias-label-primary)',
         fontSize: 13,
         maxWidth: 520,
+      },
+      numInput: {
+        width: 72,
+        padding: '6px 10px',
+        borderRadius: 'var(--dsw-radius-md)',
+        border: '1px solid var(--dsw-alias-border-l3)',
+        background: 'var(--dsw-alias-bg-layer-3)',
+        color: 'var(--dsw-alias-label-primary)',
+        fontSize: 13,
       },
       chipBtn: {
         border: 'none',
@@ -1932,6 +1945,7 @@ window.__ModuleLoader__.load({
         var route = typeof cfg.rewriteProvider === 'string' ? cfg.rewriteProvider : 'deepseek-official'
         var model = typeof cfg.rewriteModel === 'string' ? cfg.rewriteModel : 'deepseek-flash'
         var effort = typeof cfg.rewriteReasoningEffort === 'string' ? cfg.rewriteReasoningEffort : 'low'
+        var attempts = typeof cfg.maxAttempts === 'number' ? cfg.maxAttempts : 3
 
         var MODEL_LABELS = { 'deepseek-flash': t('model_flash'), 'deepseek-v4-pro': t('model_pro') }
 
@@ -2065,6 +2079,26 @@ window.__ModuleLoader__.load({
                       return id === picked.defaultEffort ? label + t('effort_default_mark') : label
                     },
                     pickEffort,
+                  ),
+                  h(
+                    'div',
+                    { style: S.optRow },
+                    h('span', { style: S.optLabel }, t('config_attempts_label')),
+                    h('input', {
+                      type: 'number',
+                      min: 1,
+                      max: 10,
+                      step: 1,
+                      style: S.numInput,
+                      value: attempts,
+                      disabled: view.busy || view.loading,
+                      onChange: function (event) {
+                        var n = Number.parseInt(event.target.value, 10)
+                        if (!Number.isFinite(n) || n < 1 || n > 10) return
+                        save({ maxAttempts: n })
+                      },
+                    }),
+                    h('span', { style: S.meta }, t('config_attempts_hint')),
                   ),
                   catalog.loading
                     ? h('p', { style: S.meta }, t('config_catalog_loading'))
@@ -3814,12 +3848,12 @@ window.__ModuleLoader__.load({
             : h(
                 'div',
                 { style: S.stack },
+                h(StatsCard, {}),
+                h(ConfigCard, {}),
+                h(WorkspaceCard, {}),
                 h(ThoughtflowEditor, {}),
                 h(ReminderEditor, {}),
                 h(PromptEditor, {}),
-                h(ConfigCard, {}),
-                h(WorkspaceCard, {}),
-                h(StatsCard, {}),
               )
 
         return h(

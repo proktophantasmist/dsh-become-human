@@ -424,6 +424,15 @@
 - 测试：新增 `test/rule-notes.test.mjs`（词表规则给原句、频率规则不给句子只给统计、黄档第一遍脏第二遍放过、红档继续脏、代码块豁免），挂进 `npm test`；全套通过。
 - 坑：`splitSentences` 把 `~` 当句尾，`examples` 里的句子不带尾巴，断言「原句」时别把 `~` 写进去。
 
+### 10.21 设置页顺序、退稿上限、档位标注（0.18.29）
+
+- 设置页装配在 `client.js:3814` 一带，原来的顺序是思考总纲、本轮开口前、改稿提示词、模型选择、工作区、统计；主人要统计、模型选择、工作区排前头，改成 `StatsCard → ConfigCard → WorkspaceCard → ThoughtflowEditor → ReminderEditor → PromptEditor`。
+- 退稿上限：`index.js` 的 `DEFAULT_CONFIG` 加 `maxAttempts: BYPASS_MAX_ATTEMPTS`（3）；`cleanConfig` 用新的 `cleanAttempts` 收到 1–10，别的值退回默认；`rewriteBypass` 循环改读 `readConfig().maxAttempts`，到顶那版 `attempts` 也用它，`BYPASS_MAX_ATTEMPTS` 从此只当缺省值。
+- 设置页输入框在 `ConfigCard` 里，紧跟着三个下拉，`S.numInput` 复用下拉的边框配色；`onChange` 只认 1–10 的整数，合法就 `save({ maxAttempts: n })`。
+- 提示词档位：`renderHitNotes` 去掉了「硬问题 / 提醒项」两行分组标题，改成开头一句「红档＝必须修改，不改就还会被判脏退回来；黄档＝软规则，建议修改，必要时可以不改」，每条命中前面挂 `[红档]` / `[黄档]`；顺序仍是红在前黄在后。
+- 测试补了三断言（档位定义、红档标、黄档标）在 `test/rule-notes.test.mjs` 第五节。
+- 坑：改 README 版本线时别拿旧条目当锚点整段替换，一不留神把上一条记录顶掉；这次 0.18.28 那条被 0.18.29 覆盖过一次，当场补回。
+
 
 
 

@@ -48,6 +48,13 @@ check('红档第二遍照样判脏', report('我记下了喵~', 1).dirty)
 const fenced = ['说明一下喵~', '```js', '我记下了', '```'].join('\n')
 check('代码块里的命中不算', report(fenced).hits.every((hit) => hit.id !== 'seal'))
 
+/* ---------- 五、每条命中注明红档黄档 ---------- */
+
+const mixedNote = renderHitNotes(report('我记下了这句话，两个都不错喵~'))
+check('提示里有档位定义', mixedNote.includes('红档＝必须修改') && mixedNote.includes('黄档＝软规则'))
+check('红档那条带红档标', mixedNote.includes('[红档] 签收式认领'))
+check('黄档那条带黄档标', mixedNote.includes('[黄档] 端水'))
+
 /* ---------- 汇总 ---------- */
 
 const failed = cases.filter((item) => !item.ok)
