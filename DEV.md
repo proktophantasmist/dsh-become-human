@@ -414,6 +414,16 @@
 - 落地：`rewriteBypass` 里 `current = toolText ? draft : next`；`TOOL_TEXT_RETRY_NOTE` 同步改成「这一遍按最早那版原文重新写」。
 - 根子：以前 `current = next` 无条件往上顶，残稿越滚越残，第三遍 forced 放出来的东西意思已经缺了一截。
 
+### 10.20 退稿判定走规则表、提示词按规则生成（0.18.28）
+
+- 起因：主人问「整段都没语气词，提示词会不会退化成『第一句没有语气词』」。查出来旧 `rulesNote` 靠 `hit.hint` 手写文案，那句「这段话一个语气词都没有」是死字，机制并不保证；而且退稿走 `lib/rules.js` 的硬编码，规则页编辑的是 `lib/rule-model.js` 的表，两边不同源，改了规则退稿不变。
+- 切主路：`lib/index.js:1243` 的 `evaluate(cleanDraft)` 与 `:840` 的 `evaluate(next)` 换成 `evaluateRuleTable(stripForCheck(x), getCompiledRules(), { attempt })`；`rulesNote` 换成 `renderHitNotes`。`stripForCheck` 是新加在 `lib/rules.js` 的导出，摘 `banned[...]` 壳再摘代码块、表格、行内代码，规则表引擎吃剥干净的正文。
+- 渲染：`lib/rule-engine.js` 新增 `ruleText`（条件翻人话）、`itemsText`（词表列举）、`rateText`（要求与现状）、`renderHitNotes`。有频率/次数的规则不推 examples（引擎层 `if (!rule.rate && examples.length < 3)`），提示里只写「要求 X%–Y%、现在 N 句里 M 句」和词表，不点任何一句；词表规则给命中原句和词表；条件规则给拼接条件。
+- 命中对象 `hits.push({...})` 多带一个 `rule` 引用，渲染时直接读规则定义，不再读手写 hint（hint 只当附注保留在末尾）。
+- 口径：黄档回到「一条就脏、第二遍放过」（`advisory: !isRed && attempt > 0`）。主人确认一开始就是这个意思，「两条实黄才脏」是早期判歪的。旧 23 条规则 id 与规则表一一对应，多一条 `custom-mxh6fhql`。
+- 测试：新增 `test/rule-notes.test.mjs`（词表规则给原句、频率规则不给句子只给统计、黄档第一遍脏第二遍放过、红档继续脏、代码块豁免），挂进 `npm test`；全套通过。
+- 坑：`splitSentences` 把 `~` 当句尾，`examples` 里的句子不带尾巴，断言「原句」时别把 `~` 写进去。
+
 
 
 
