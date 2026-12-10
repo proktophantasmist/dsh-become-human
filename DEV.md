@@ -370,6 +370,16 @@
 - 目录读不到时的退路仍给 off/low/medium/high/max，这时候没有名字可读，正好也是原文。
 - 实测：`GET /models` 里 deepseek-flash 给出 `{"off":"Off","low":"Low","high":"High","max":"Max"}`，claude-haiku-5-5 多出 `{"minimal":"Minimal","xhigh":"Xhigh"}`，MiniMax-M4 没有 off。
 
+### 10.15 规则段按 tag 分组生成（0.18.23）
+
+- 主人在 2026-12-10 问：同一个 tag 的规则，是不是应该合并在一起生成。查了一遍代码，不是：`generateRulesPrompt` 一直是 `list.map(readRule).join('\n')`，一条规则一行，tag 只在行首当表头，同名的就老老实实写两遍（配置里 `weight` 与 `weigh` 都叫「给话估分量」，`seal` 与 `custom-mxh6fhql` 都叫「签收式认领」，于是各出现两行）。
+- 改成按 tag 归组：`readRuleBody()` 只念描述（原来的 `readRule` 连 tag 前缀一起拼），`generateRulesPrompt()` 用 Map 按 tag 收人，组内保持原顺序、描述一字不差才去重；组里只有一条就 `- **tag**：描述`，超过一条就标题独占一行、每条约 `  - 描述` 子项。
+- 描述不同的不硬拼：同一 tag 下几条规则的判定是各算各的，方向、位置、频率都可能不一样，拼成一句模型会当成一条规则读。
+- `RULES_HEAD` 多一句「同一个标签下写了多条时，它们说的是同一类毛病，是分开列的几种判据，每条都要避开」。
+- 当前两组同名只是凑巧：`weight`（「这句话稳 / 比之前的都重」）和 `weigh`（比 / 之前 / 刚才 的频率条件）判定不同；`custom-mxh6fhql` 是主人新建的一条，hint 抄了 `seal` 的、例子不同。分组之后已经能看清，要彻底干净得在规则表里把同判据的并成一条或改 tag，那是数据层的事，别在生成器里猜。
+- 规则页预览（`/rules/preview`）与写 md 锚点段（`/rules/apply`）走同一个函数，改一处两边同步。改完在插件中心关开一次，`GET /thoughtflow` 的 `defaultRules` 就是新格式，`POST /rules/apply` 把锚点段重写、正文一个字节不动。
+- 顺带记一笔：主人 2026-12-10 手改了两份提示词（`lib/rewrite-prompt.md` 与 `lib/thoughtflow.md`），把「主人」改成「用户」、撤掉退稿威胁和情绪偏好那几段、把正文压成一版更紧凑的中性写法，规则表里的描述也一起换了措辞。以后谁再改这几段，先在设置页读一遍再落笔，别拿旧版当底稿。
+
 
 
 
