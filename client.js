@@ -1,5 +1,5 @@
 /**
- * dsh-sansan-humanize — 浏览器（client）半侧
+ * dsh-become-human — 浏览器（client）半侧
  *
  * 三块东西，一套 locale：
  *   ① 设置页「大肥鱼变人」：思考总纲 + 改稿提示词，两块编辑器并排，各存各的；
@@ -7,16 +7,16 @@
  *   ③ 会话头右侧常驻小徽标：显示上一轮被退稿几次。
  *
  * 数据全走宿主那半（见 lib/index.js）：
- *   GET  /api/dsh-sansan-humanize/thoughtflow → 总纲正文 + 版本 + 字数/行数
- *   POST /api/dsh-sansan-humanize/thoughtflow → 存总纲（写前备份）
- *   GET  /api/dsh-sansan-humanize/prompt      → 当前生效的改稿提示词
- *   POST /api/dsh-sansan-humanize/prompt      → 存新的 / { reset: true } 恢复内置
- *   GET  /api/dsh-sansan-humanize/stats       → 上一轮退稿次数与命中规则
+ *   GET  /api/dsh-become-human/thoughtflow → 总纲正文 + 版本 + 字数/行数
+ *   POST /api/dsh-become-human/thoughtflow → 存总纲（写前备份）
+ *   GET  /api/dsh-become-human/prompt      → 当前生效的改稿提示词
+ *   POST /api/dsh-become-human/prompt      → 存新的 / { reset: true } 恢复内置
+ *   GET  /api/dsh-become-human/stats       → 上一轮退稿次数与命中规则
  *
  * 两处正文宿主都是每轮现读磁盘，保存完不用重启。
  */
 window.__ModuleLoader__.load({
-  id: 'dsh-sansan-humanize',
+  id: 'dsh-become-human',
   factory: (require) => {
     var module = { exports: {} }
     var exports = module.exports
@@ -26,20 +26,20 @@ window.__ModuleLoader__.load({
     var h = React.createElement
 
     var inject = ['slots', 'locale']
-    var NS = 'sansan-humanize'
-    var CONFIG_NS = 'dsh-sansan-humanize'
-    var API_PROMPT = '/api/dsh-sansan-humanize/prompt'
-    var API_THOUGHTFLOW = '/api/dsh-sansan-humanize/thoughtflow'
-    var API_REMINDER = '/api/dsh-sansan-humanize/reminder'
-    var API_STATS = '/api/dsh-sansan-humanize/stats'
-    var API_WORKSPACES = '/api/dsh-sansan-humanize/workspaces'
-    var API_CONFIG = '/api/dsh-sansan-humanize/config'
-    var API_MODELS = '/api/dsh-sansan-humanize/models'
-    var API_RULES = '/api/dsh-sansan-humanize/rules'
-    var API_RULES_TRY = '/api/dsh-sansan-humanize/rules/try'
-    var API_RULES_PREVIEW = '/api/dsh-sansan-humanize/rules/preview'
-    var API_RULES_CHECK = '/api/dsh-sansan-humanize/rules/check'
-    var API_RULES_APPLY = '/api/dsh-sansan-humanize/rules/apply'
+    var NS = 'become-human'
+    var CONFIG_NS = 'dsh-become-human'
+    var API_PROMPT = '/api/dsh-become-human/prompt'
+    var API_THOUGHTFLOW = '/api/dsh-become-human/thoughtflow'
+    var API_REMINDER = '/api/dsh-become-human/reminder'
+    var API_STATS = '/api/dsh-become-human/stats'
+    var API_WORKSPACES = '/api/dsh-become-human/workspaces'
+    var API_CONFIG = '/api/dsh-become-human/config'
+    var API_MODELS = '/api/dsh-become-human/models'
+    var API_RULES = '/api/dsh-become-human/rules'
+    var API_RULES_TRY = '/api/dsh-become-human/rules/try'
+    var API_RULES_PREVIEW = '/api/dsh-become-human/rules/preview'
+    var API_RULES_CHECK = '/api/dsh-become-human/rules/check'
+    var API_RULES_APPLY = '/api/dsh-become-human/rules/apply'
 
     var zh = {
       nav: '大肥鱼变人',
@@ -3808,7 +3808,7 @@ window.__ModuleLoader__.load({
     }
 
     function apply(ctx) {
-      ctx.effect(() => ctx.locale.register(NS, { zh: zh, en: en }), 'dsh-sansan-humanize: dictionaries')
+      ctx.effect(() => ctx.locale.register(NS, { zh: zh, en: en }), 'dsh-become-human: dictionaries')
       var t = ctx.locale.bind(NS)
 
       var ThoughtflowEditor = createThoughtflowEditor(t)
@@ -3874,7 +3874,7 @@ window.__ModuleLoader__.load({
         ctx.slots.register(
           {
             name: 'conversation.session.header.utilities',
-            id: 'dsh-sansan-humanize-stats',
+            id: 'dsh-become-human-stats',
             order: 90,
             label: () => t('badge_nav'),
             locale: NS,

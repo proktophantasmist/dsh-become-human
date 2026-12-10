@@ -1,7 +1,7 @@
-# dsh-sansan-humanize bundle patch
+# dsh-become-human bundle patch
 #
 # 0.2.0：认出最终正文就拦第一遍，背后重说，只放第二遍。
 # 本 overlay 必须是顶层 YAML 数组（DSH 安装校验硬要求）。
 - insert:
-    - id: dsh-sansan-humanize
-      name: dsh-sansan-humanize
+    - id: dsh-become-human
+      name: dsh-become-human

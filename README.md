@@ -1,6 +1,6 @@
 # 大肥鱼变人
 
-包名 `dsh-sansan-humanize`。名字借自 *Detroit: Become Human*：模型开口前先过一遍检查，不合格就把第一稿按住改一版，改到像人话才放出去。0.5.0 起把原 `dsh-sansan-thoughtflow`（思考总纲）并了进来，一件事管三样：
+包名 `dsh-become-human`。名字借自 *Detroit: Become Human*：模型开口前先过一遍检查，不合格就把第一稿按住改一版，改到像人话才放出去。0.5.0 起把原 `dsh-sansan-thoughtflow`（思考总纲）并了进来，一件事管三样：
 
 1. **思考总纲**：把 `lib/thoughtflow.md` 原样注进系统提示的人设卡前面。设置页里改完保存，下一轮就按新的走。
 2. **本轮开口前**：每轮往这一步的消息末尾贴一小段提醒（`lib/reminder.md`），不进历史。设置页里有一张自己的卡，文本能改、也能整段关掉不贴。
@@ -24,6 +24,7 @@
 | `lib/backups/` | 改稿提示词与总纲的历史备份，各留 20 份，不进 git |
 | `client.js` | 浏览器半边：设置页、插件详情页、会话头徽标 |
 | `docs/ai-words.md` | 禁用词分类备忘 |
+| `icon.svg` | 插件中心的图标：深蓝底上一头蓝鲸，鲸背上站着一个白色小人 |
 | `capture/` | `llm-capture.jsonl` 每次调用一行；`rewrite-errors.jsonl` 每次退稿一行。都不进 git |
 
 ## 退稿是怎么走的
@@ -37,11 +38,11 @@
 
 退稿说明按规则形状生成，不再用手写文案：词表规则给出命中的原句和完整词表，条件规则翻成一句人话，频率、次数规则只给「要求什么、现在几比几」，不点任何一句，免得模型只改那一句。软规则第一遍一条就脏，第二遍起只记不拦。
 
-改稿请求的思考强度默认 `low`，设置页能改成 `off` / `low` / `high` / `max`。一轮最多改几遍也在那张卡上填（`maxAttempts`，1–10，默认 3），到了次数还脏就把最后一版放出去。旧方案（伪造 `sansan_revise` 工具调用）已经从 0.8.1 起删干净，只在 main 分支的历史里留着。
+改稿请求的思考强度跟着选中的模型走：设置页只列出这条模型真正支持的档位，模型自己标的那一档后面挂「（默认）」，存档里那一档不被认时自动落到默认档。一轮最多改几遍也在那张卡上填（`maxAttempts`，1–10，默认 3），到了次数还脏就把最后一版放出去。旧方案（伪造 `sansan_revise` 工具调用）已经从 0.8.1 起删干净，只在 main 分支的历史里留着。
 
-旁路请求靠 `purpose` 和 `Symbol.for('dsh-sansan-humanize.rewrite')` 认出自己，再经过 `llm/stream` 时原样放行，不会套娃。它不进会话、不上界面，模型那边只看得到改后的那一版，假调用一次都不会落进历史。
+旁路请求靠 `purpose` 和 `Symbol.for('dsh-become-human.rewrite')` 认出自己，再经过 `llm/stream` 时原样放行，不会套娃。它不进会话、不上界面，模型那边只看得到改后的那一版，假调用一次都不会落进历史。
 
-旁路请求的线和模型是插件自己的配置，**不跟主会话走**（0.9.0 起）：默认 `deepseek-official` + `deepseek-flash` + `low`，设置页能切到 `deepseek-account`，也能换成 `deepseek-v4-pro`。主会话挂在 `opencode-go` 这类不带 reasoning 能力的转售路由上时，以前跟着它塞 `low` 会直接报 `does not support reasoning effort`，改稿一次都发不出去，最后把第一稿原样放出来；现在脱钩了，主会话用什么路由都不影响改稿。
+旁路请求的线和模型是插件自己的配置，**不跟主会话走**（0.9.0 起）：默认 `deepseek-official` + `deepseek-flash` + `low`；提供方、模型、思考强度三个下拉都从 DSH 现读，主程序里装了什么线、什么模型，这里就能选什么（0.18.20 起）。主会话挂在 `opencode-go` 这类不带 reasoning 能力的转售路由上时，以前跟着它塞 `low` 会直接报 `does not support reasoning effort`，改稿一次都发不出去，最后把第一稿原样放出来；现在脱钩了，主会话用什么路由都不影响改稿。
 
 ## 规则表
 
@@ -67,18 +68,18 @@
 
 | 方法 | 路径 | 作用 |
 |---|---|---|
-| GET/POST | `/api/dsh-sansan-humanize/thoughtflow` | 读/存思考总纲，正文与规则段分两个字段；存之前自动备份 |
-| GET/POST | `/api/dsh-sansan-humanize/reminder` | 读/存【本轮开口前】那段提醒的正文；`{ "reset": true }` 回内置默认；存之前自动备份 |
-| GET/POST | `/api/dsh-sansan-humanize/prompt` | 读/存改稿提示词；`{ "reset": true }` 回内置默认 |
-| GET | `/api/dsh-sansan-humanize/stats` | 某个会话上一轮退稿次数、时间、最后一版挑中的规则（带 `?sessionId=`，不带就给最近一次） |
-| GET | `/api/dsh-sansan-humanize/models` | 从 DSH 现读提供方与模型，每个模型带上它支持的思考档和默认档，给设置页那三个下拉用 |
-| GET/POST | `/api/dsh-sansan-humanize/config` | 读/存模型选择（`rewriteProvider` / `rewriteModel` / `rewriteReasoningEffort`）、开口前提醒的注入开关（`injectReminder`）和一轮最多改几遍（`maxAttempts`，1–10，默认 3）；前三项只挡空串和形状不对的值，认不认得这条线、这个模型、这一档由 DSH 决定；开关只认显式的 `false`，缺省算开；次数超出范围退回默认 |
-| GET/POST | `/api/dsh-sansan-humanize/workspaces` | 读/存不做出口检查的工作区名单 |
-| GET/POST | `/api/dsh-sansan-humanize/rules` | 读/存整张规则表 |
-| POST | `/api/dsh-sansan-humanize/rules/try` | 试跑一段文本，返回命中了哪几条、命中几次 |
-| POST | `/api/dsh-sansan-humanize/rules/check` | 校验规则，只读不写 |
-| POST | `/api/dsh-sansan-humanize/rules/preview` | 按当前规则表生成提示词那一段，只读不写 |
-| POST | `/api/dsh-sansan-humanize/rules/apply` | 把生成的规则段写进两份提示词的锚点之间，写前留 `.bak-rules` |
+| GET/POST | `/api/dsh-become-human/thoughtflow` | 读/存思考总纲，正文与规则段分两个字段；存之前自动备份 |
+| GET/POST | `/api/dsh-become-human/reminder` | 读/存【本轮开口前】那段提醒的正文；`{ "reset": true }` 回内置默认；存之前自动备份 |
+| GET/POST | `/api/dsh-become-human/prompt` | 读/存改稿提示词；`{ "reset": true }` 回内置默认 |
+| GET | `/api/dsh-become-human/stats` | 某个会话上一轮退稿次数、时间、最后一版挑中的规则（带 `?sessionId=`，不带就给最近一次） |
+| GET | `/api/dsh-become-human/models` | 从 DSH 现读提供方与模型，每个模型带上它支持的思考档和默认档，给设置页那三个下拉用 |
+| GET/POST | `/api/dsh-become-human/config` | 读/存模型选择（`rewriteProvider` / `rewriteModel` / `rewriteReasoningEffort`）、开口前提醒的注入开关（`injectReminder`）和一轮最多改几遍（`maxAttempts`，1–10，默认 3）；前三项只挡空串和形状不对的值，认不认得这条线、这个模型、这一档由 DSH 决定；开关只认显式的 `false`，缺省算开；次数超出范围退回默认 |
+| GET/POST | `/api/dsh-become-human/workspaces` | 读/存不做出口检查的工作区名单 |
+| GET/POST | `/api/dsh-become-human/rules` | 读/存整张规则表 |
+| POST | `/api/dsh-become-human/rules/try` | 试跑一段文本，返回命中了哪几条、命中几次 |
+| POST | `/api/dsh-become-human/rules/check` | 校验规则，只读不写 |
+| POST | `/api/dsh-become-human/rules/preview` | 按当前规则表生成提示词那一段，只读不写 |
+| POST | `/api/dsh-become-human/rules/apply` | 把生成的规则段写进两份提示词的锚点之间，写前留 `.bak-rules` |
 
 ## 抓包
 
@@ -91,12 +92,13 @@ tail -f capture/rewrite-errors.jsonl  # 每一次退稿：阶段、命中规则�
 
 profile 里以 link 装（`dsh plugin add link:<本目录>`），热加载，改完最后一步是插件中心关一次再开一次才算真重载。
 
-停用：插件中心禁用，或 profile 的 `cordis.patch.yml` 里给 `dsh-sansan-humanize` 加 `disabled: true`。
+停用：插件中心禁用，或 profile 的 `cordis.patch.yml` 里给 `dsh-become-human` 加 `disabled: true`。
 
 ## 版本线
 
 从新到旧。
 
+- 0.19.0 改名 `dsh-become-human`、补一枚图标：包名从 `dsh-sansan-humanize` 换成 `dsh-become-human`，插件中心的栏位、接口路径、配置目录、提醒消息的来路标记一起换；本机老配置自动搬到 `~/.dsh/dsh-become-human`，规则表和模型选择原样读回。图标是深蓝底上一头蓝鲸，鲸背上站着一个白色小人，取自「大肥鱼变人」。顺手把这份说明里停在 0.18.20 之前的两段模型选择文字改成现在的读法。
 - 0.18.32 红档黄档改名硬规则软规则：设置页下拉、卡片描述、试跑结果、退稿提示词里的标注全换成「硬规则」「软规则」，跟判定的实际意思对上；内部存的值还是 `red` / `yellow`，老配置不用迁移。
 - 0.18.31 词表列举最多五个、太长就收短：规则描述里的词表默认列五个词，拼出来超过二十个字就从尾巴减，减掉的用「等」收尾；语气词列到「喵、捏、嗷、哇、呜呜」，情绪标点五个都列出来。手写的思考总纲那两行也同步成五个，跟自动生成一个口径。
 - 0.18.30 思考总纲的语气词、标点两条补「等」字：手写的思考总纲只举了「喵、捏、嗷」和「～、…、~」三个代表例子，没写「等」，容易被读成只认这几个；规则卡里的词表其实是 20 个语气词、5 个情绪标点，现在两边口径对齐，读起来不会以为词表只有那几个。

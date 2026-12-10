@@ -1,4 +1,4 @@
-# DEV：dsh-sansan-humanize 开发笔记
+# DEV：dsh-become-human 开发笔记
 
 > 这份给改代码的人（三三）看，用户看的是 `README.md`。
 > 只在开发线 `dev` 上维护，合并进 `main` 发布时不往外带。
@@ -7,7 +7,7 @@
 
 | 线 | 分支 | 放什么 |
 |---|---|---|
-| 发布线 | `main` | 插件本体 + 给用户看的 `README.md`。现在停在 0.6.10，0.7.0 之后的旁路改稿还没合上来 |
+| 发布线 | `main` | 插件本体 + 给用户看的 `README.md`。0.19.0 起跟 `dev` 整条对齐 |
 | 开发线 | `dev` | 当前全部开发（0.7.0 旁路改稿、0.8.x 收口、0.9.0 改稿脱钩主路由）+ 这份 `DEV.md` |
 
 `dev` 留本地，`main` 才推远端。这个仓库目前没连远端，推之前先确认远端是私有仓库、提交里没有凭据。
@@ -27,6 +27,8 @@
 | `lib/rewrite-prompt.md` | 宿主（每次现读） | 改稿提示词正文，改完不用重启 |
 | `lib/thoughtflow.md` | 宿主（每次现读） | 思考总纲正文，改完不用重启 |
 | `client.js` | 浏览器 | 设置页、插件详情页、会话头退稿徽标 |
+| `icon.svg` | 资源 | 插件中心图标：深蓝圆角底、蓝鲸、鲸背上的白色小人 |
+| `locale/*.json` | 资源 | 插件中心的标题与简介（`meta.title` / `meta.description`） |
 | `test/*.mjs` | 命令行 | markdown 豁免与旁路改稿自检，`npm test` 一把带过 |
 
 依赖方向：`lib/index.js` 引 `lib/rules.js` 的 `evaluate()` / `stripMarkdownBlocks()` / `rulesNote()`；两个 `.md` 是运行时读的文件，不进代码依赖；`client.js` 与宿主只通过 HTTP 接口说话。
@@ -50,7 +52,7 @@
 2. **`llm/stream` 拦截**：扣住正文块（思考块照放）→ `evaluate()` → 干净直接放行；脏了走 `rewriteBypass()` 最多改三遍 → 拿干净的放出去，`commitRound()` 记这一轮退了几次。
 3. **HTTP 接口**：`/thoughtflow`、`/prompt`、`/stats`、`/config`、`/workspaces`，设置页和徽标都走这几个。
 
-旁路改稿请求靠 `purpose` 和 `Symbol.for('dsh-sansan-humanize.rewrite')` 认出自己，再经过 `llm/stream` 时原样放行，不会套娃；它不进会话、不上界面、不带工具。
+旁路改稿请求靠 `purpose` 和 `Symbol.for('dsh-become-human.rewrite')` 认出自己，再经过 `llm/stream` 时原样放行，不会套娃；它不进会话、不上界面、不带工具。
 
 ## 四、坑
 
@@ -75,7 +77,7 @@
 
 - `package.json`：`version` 和 `description` 开头那条说明；
 - `README.md`：文末「版本线」加一条；
-- 打 tag：`git tag dsh-sansan-humanize-v<x.y.z>`。
+- 打 tag：`git tag dsh-become-human-v<x.y.z>`。
 
 完整历史看 `git log --oneline`，一条一个版本，tag 都挂在对应提交上。
 
@@ -211,10 +213,10 @@
 ## 八、提示词生成与校验（0.11.0）
 
 - 生成：`lib/rule-model.js` 的 `generateRulesPrompt(rules)` 按 `tag` 归组，每组输出一行 `**tag** 词1、词2…`（词从表达式树里递归收集再按 Set 去重）。hint 不进提示词，只给界面用。
-- 预览：`POST /api/dsh-sansan-humanize/rules/preview`（`handleRulesPreview`），body 可带 `rules`，不带就用当前生效那份，只读不写。
-- 写入：`POST /api/dsh-sansan-humanize/rules/apply`（`handleRulesApply`），只写思考总纲，替换 `<!-- BEGIN sansan:rules -->` 与 `<!-- END sansan:rules -->` 之间的内容，写前留一份 `.bak-rules`；找不到锚点就整次失败，不半途写。退稿提示词不挂规则段。
+- 预览：`POST /api/dsh-become-human/rules/preview`（`handleRulesPreview`），body 可带 `rules`，不带就用当前生效那份，只读不写。
+- 写入：`POST /api/dsh-become-human/rules/apply`（`handleRulesApply`），只写思考总纲，替换 `<!-- BEGIN sansan:rules -->` 与 `<!-- END sansan:rules -->` 之间的内容，写前留一份 `.bak-rules`；找不到锚点就整次失败，不半途写。退稿提示词不挂规则段。
 - 锚点：`lib/thoughtflow.md` 包住禁用词清单，起于「在正式输出前，仔细检查有无下列情况」那句之后、止于「内容一旦包括以上说法和关键词」之前。用户手改文件时锚点不要删。
-- 校验：`POST /api/dsh-sansan-humanize/rules/check`（`handleRuleCheck`）复用 `validateRules`，前端 `stageRule()` 先调它，`ok:false` 就不关弹窗、把错误挂在顶部。
+- 校验：`POST /api/dsh-become-human/rules/check`（`handleRuleCheck`）复用 `validateRules`，前端 `stageRule()` 先调它，`ok:false` 就不关弹窗、把错误挂在顶部。
 - 红黄说明：编辑框 `head` 下面那句 `rules_sev_help`。
 
 ## 九、排除词（0.12.0）
@@ -325,7 +327,7 @@
 - 名字的来由：`humanize` 本来就是 *Detroit: Become Human* 的梗，直译「变人」；再叠上社区对 DeepSeek 的爱称「大肥鱼」（识图乌龙，模型把自家蓝鲸 logo 认成一条蓝色大肥鱼）。所以中文是「大肥鱼变人」，英文侧用 `Become Human`。
 - 只动展示层，一个字节的包名、入口 id、接口路径都不碰：`client.js` 的 `zh.nav` 和 `en.nav` 两个键，加 `workspace_intro` 里两处「跳过出口检查 / skip the output check」改成「不做检查 / skip the review」（旧称呼不能留在新名字底下）。
 - 「出口检查」这个词在正文里还剩几处（`rules_title`、`thoughtflow_rules_empty`、README 里讲机制那几段），它们是**讲这件事叫什么**，不是指那一栏的名字，故意留着。
-- 以后真要改包名（`dsh-become-human` 在 npm 上是空的，查过），要付的账写在这儿备查：发新包 → 旧包标 deprecated 指过去 → `awesome-dsh-plugin` 与 Plugin Hub 两处索引各再提一次 → 本机卸载重装，入口 id 从 `dsh-sansan-humanize` 变成新 id，配置里的规则表和规则段要跟着搬。
+- 以后真要改包名（`dsh-become-human` 在 npm 上是空的，查过），要付的账写在这儿备查：发新包 → 旧包标 deprecated 指过去 → `awesome-dsh-plugin` 与 Plugin Hub 两处索引各再提一次 → 本机卸载重装，入口 id 从 `dsh-become-human` 变成新 id，配置里的规则表和规则段要跟着搬。
 
 ### 10.11 插件中心的名字走 locale，规则页改叫「审稿规则」（0.18.19）
 
@@ -340,7 +342,7 @@
 
 - 主人 2026-12-09 的原话：ui 里【改稿路线】改成【模型选择】，样式改成下拉式菜单像 qq 那样，支持的模型从 dsh 里读取，不要只限制两条路了。
 - 病根：`REWRITE_PROVIDERS = ['deepseek-official','deepseek-account']` 和 `REWRITE_MODELS = ['deepseek-flash','deepseek-v4-pro']` 两个白名单把配置钉死，主程序里装好的 opencode-go、minimax-cn 一条都选不到；`cleanConfig` 拿 `includes` 挑值，写进来别的线会被静默退回默认，看着像"存了没生效"。
-- 服务端改三处：白名单换成 `cleanName`（只挡空串、带空格、超过 80 字、不像标识符的值，`^[A-Za-z0-9._:@/-]+$`）；`rewriteReasoningEffort` 的档位从四档扩到 off/low/medium/high/max；新增 `GET /api/dsh-sansan-humanize/models`。
+- 服务端改三处：白名单换成 `cleanName`（只挡空串、带空格、超过 80 字、不像标识符的值，`^[A-Za-z0-9._:@/-]+$`）；`rewriteReasoningEffort` 的档位从四档扩到 off/low/medium/high/max；新增 `GET /api/dsh-become-human/models`。
 - `/models` 的动作：`ctx.llm.listProviders()` 拿提供方，再逐个 `ctx.llm.listModels(id)` 拿模型。两家 adapter 的字段名不一样，所以用 `pickField` 按 `id/key/provider/name`、`label/displayName/title/name` 几组候选去认，认不出就跳过那一条，宁可在下拉里少一项，也不往配置里塞 undefined。整个目录缓存五分钟，主程序那边动过之后最迟五分钟刷新页面可见。
 - 前端：三行按钮换成三个 `<select>`（复用已有的 `S.select`，样式本来就是主题 token），卡标题「改稿路线」→「模型选择」，行标签「路线」→「提供方」。换提供方时把模型一起换到这条线的第一个（避免留下"这条线上没有的模型"），换模型时若当前思考档它不认就退到第一档。目录读不到时退化成一条假条目，把当前选中的那项自己摆进下拉，界面上补一句"读不到模型目录"。
 - 删掉 `route_official` / `route_account` 两个死键与 `S.optBtns` 样式键；新增 `effort_medium` 与三条目录状态文案，中英两侧对齐。
@@ -383,7 +385,7 @@
 ### 10.16 思考总纲注入开关、默认换成手改那版（0.18.24）
 
 - 主人 2026-12-10 问：每轮开头注入的提示词，能不能在 UI 里做一个开关和一个修改框。修改框本来就有（思考总纲卡片里正文一框、规则段一框），缺的是开关。
-- 开关字段 `injectThoughtflow`：`DEFAULT_CONFIG` 默认 `true`，`cleanConfig` 里写 `raw?.injectThoughtflow !== false`（只认显式 false，缺省、坏值都算开），存 `~/.dsh/dsh-sansan-humanize/config.json`，跟模型选择一个接口 GET/POST `/config`。设置页那张卡标题行右侧一个 toggle，切换直接 POST，下一轮生效。
+- 开关字段 `injectThoughtflow`：`DEFAULT_CONFIG` 默认 `true`，`cleanConfig` 里写 `raw?.injectThoughtflow !== false`（只认显式 false，缺省、坏值都算开），存 `~/.dsh/dsh-become-human/config.json`，跟模型选择一个接口 GET/POST `/config`。设置页那张卡标题行右侧一个 toggle，切换直接 POST，下一轮生效。
 - 一开关管两样：`thoughtflowTextForPrompt()` 关着返回空串（记忆插件的 section 也这么干，空串是安全的）；`agent/pre-step` 里同样先看开关，关着就不贴【本轮开口前】那句提醒。
 - 顺手把「设为默认」做掉：`DEFAULT_REWRITE_MARK` 换成主人 2026-12-10 手改的那份（逐项检查的写法）；`rule-model.js` 的 `DEFAULT_RULES` 按 `config.json` 里他那份同步——seal / dash / not-but / conclude / means 换 hint，weight / one-side / weigh 的 hint 清空，weigh 的 tag 并进「给话估分量」，not-but 与两条软规则升 red，i-take 的 exclude 换成 18 个完整词，新加 `custom-mxh6fhql`（「这句话…认 / 接」句式，id 沿用配置里那条）。
 - 同步完把 `config.json` 里的 `rules` 置空（POST `/config` `{rules:null}`），让规则表真正跟随代码默认，以后改默认能跟着走；否则那份旧副本会一直盖住。
@@ -393,7 +395,7 @@
 ### 10.17 【本轮开口前】独立成段、可改可关（0.18.25）
 
 - 0.18.24 那版把开关加错了地方：主人要的是【本轮开口前】那段能改能关，不是整段思考总纲。总纲卡片恢复原样，开关和编辑框搬到新卡上。
-- 后端：`REMINDER_FILE` = `lib/reminder.md`、`REMINDER_API_PATH` = `/api/dsh-sansan-humanize/reminder`、`REMINDER_MAX_BYTES` 8KB；`DEFAULT_REMINDER` 只当兜底；`readReminder()` 文件优先、空着或读失败退回默认；`reminderSnapshot` / `saveReminder` / `resetReminder` / `handleReminder` 照 prompt 那套写，备份进 `lib/backups/reminder-*.md`。配置字段 `injectReminder`（`!== false`，缺省算开），pre-step 首行判断，正文每步现读磁盘。
+- 后端：`REMINDER_FILE` = `lib/reminder.md`、`REMINDER_API_PATH` = `/api/dsh-become-human/reminder`、`REMINDER_MAX_BYTES` 8KB；`DEFAULT_REMINDER` 只当兜底；`readReminder()` 文件优先、空着或读失败退回默认；`reminderSnapshot` / `saveReminder` / `resetReminder` / `handleReminder` 照 prompt 那套写，备份进 `lib/backups/reminder-*.md`。配置字段 `injectReminder`（`!== false`，缺省算开），pre-step 首行判断，正文每步现读磁盘。
 - 前端：删掉 `thoughtflow_inject_*` 六个键和总纲卡上的开关；新增 `createReminderEditor`（标题行 + toggle、文件路径、hint、textarea、重载 / 恢复默认 / 保存），插在总纲卡之后、改稿提示词之前；zh/en 各加一组 `reminder_*` 键。
 - 验证：`node --check` 两个文件过、`npm test` 全绿；plugin_manager 关开一次 applied。HTTP 直连被 DSH 的 401 挡着，页面上那一下真验收交给主人点。
 - 记一笔：往 `handleThoughtflow` 后面插新段时手滑连 stats 的注释头一起删了，当场补回来，`node --check` 兜住了。
@@ -401,8 +403,8 @@
 ### 10.18 提醒消息不再被当成正文送进改稿（0.18.26）
 
 - 现象：15:32 那轮退稿三次，日志里 `rules-first` 命中「缺少情绪标点」，三次 `bypass-retry` 全是「复述提示」（`ECHO_MARKERS` 命中 `【本轮开口前】`）。模型把插件贴的那段提醒当成要改的正文，复述回要发出去的话里。
-- 核验：`messages` 里提醒那条消息确实带 `source: { kind: 'dsh-sansan-humanize', form: 'reminder' }`（临时在 intercept 入口打 `source-diag`，看到 `hasSource: true`、`keys: id,role,content,source`；同时也看到 DSH 自己用 `kind: user / tool / model`）。诊断代码验完删掉，两轮重载确认干净。
-- 修法：`stripForRewrite` 里按 `message.source?.kind === 'dsh-sansan-humanize'` 整条跳过，提醒只参与上下文、不进改稿请求。不靠内容特征判，改提醒文字也不会失灵。
+- 核验：`messages` 里提醒那条消息确实带 `source: { kind: 'dsh-become-human', form: 'reminder' }`（临时在 intercept 入口打 `source-diag`，看到 `hasSource: true`、`keys: id,role,content,source`；同时也看到 DSH 自己用 `kind: user / tool / model`）。诊断代码验完删掉，两轮重载确认干净。
+- 修法：`stripForRewrite` 里按 `message.source?.kind === 'dsh-become-human'` 整条跳过，提醒只参与上下文、不进改稿请求。不靠内容特征判，改提醒文字也不会失灵。
 - 第二次退稿（15:50 那轮）摸到的才是真坑：那轮不是提醒进了改稿，是三三自己的回复在**讨论**这个功能、正文里就写着「【本轮开口前】」，改稿后保留它，而 `ECHO_MARKERS` 只看改稿结果，一律记成「复述提示」，同一段连退三遍。
 - 主人拍了板：提醒已经从改稿里摘干净了，复述检测就多余，留着只会误伤。整条删掉：`ECHO_MARKERS` 常量、`echo` 计算、`lastHits` 里那一项、重试反馈里那句、放行条件里 `!echo` 一并撤掉，退不退只看规则和工具格式。`BYPASS_IDENTITY` 里那句「别复述提示」留着当提醒，不参与判定。
 - 教训：检测字段也好、检测标记也好，判据要管住源头再管结果，两头都挂着同一件事迟早打架。
@@ -450,5 +452,14 @@
 - 显示全换：`client.js` 中英文案 `rules_sev_red` / `rules_sev_yellow`（下拉、卡片标签、试跑结果）、`rules_desc_sev_red` / `rules_desc_sev_yellow`（卡片描述里的「判硬规则 / 判软规则」）、`rules_sev_help`（帮助小字）；`lib/rule-engine.js` 的 `levelOf` 和开头定义句，每条命中标 `[硬规则]` / `[软规则]`。
 - 文档：README 档位说明与版本线、DEV 表格与判定说明、测试断言同步换词；`npm test` 全绿。
 - 坑：英文别只留 `hard` / `soft` 单字，描述里写 `hard rule` / `soft rule`；`severity === 'red'` 这类判定一律不动，只换人看的字。
+
+### 10.24 改名 dsh-become-human、补图标（0.19.0）
+
+- 主人 2026-12-10 定：包名从 `dsh-sansan-humanize` 换成 `dsh-become-human`。英文是 human，不是 humen；展示名仍是「大肥鱼变人 / Become Human」。npm 上 `dsh-become-human` 查过空着，旧名从没发过包，不用标 deprecated。
+- 全量替换九个文件：长名 `dsh-sansan-humanize` → `dsh-become-human`（包名、bundle id、nav id、slots key、接口路径），短名 `sansan-humanize` → `become-human`（locale NS）。`lib/index.js` 的配置目录跟着换成 `~/.dsh/dsh-become-human`。
+- 配置迁移：`adoptLegacyConfigDir()` 在 `apply` 第一行跑，新目录不存在、旧目录还在就整目录 `renameSync` 过去；失败就留着走默认值，不阻断启动。本机是手动搬的，代码这条是给从旧版升级的人兜底。
+- 图标：`icon.svg`（36×36，深蓝圆角底 + 蓝鲸 + 鲸背上的白色小人），`package.json` 补 `"icon"`、`exports["./icon"]`、`files` 里的 `icon.svg`，`.gitignore` 白名单补 `!/icon.svg`。自己画的 SVG，没用 PixAI：插件图标是 36px 的小尺寸，矢量缩放不糊，位图缩到这个尺寸得重画一遍。
+- profile：`desktop` 里旧的 link 依赖与 bundle 行换成新的，重装后插件中心那一栏、设置页导航、会话头徽标都认新 id；client 侧要刷新页面才换到新 id。
+- README 顺手修了两段停在 0.18.20 之前的模型选择说明（写死 `off/low/high/max`、只能切两条线），改成现在从 DSH 现读的写法。
 
 

@@ -6,6 +6,7 @@
 !/package.json
 !/cordis.patch.yml
 !/client.js
+!/icon.svg
 !/locale/
 !/locale/**
 !/lib/
