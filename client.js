@@ -45,6 +45,11 @@ window.__ModuleLoader__.load({
 
       thoughtflow_title: '思考总纲',
       thoughtflow_intro: '这段正文原样注入系统提示词，位于人设卡之前。修改后保存，下一轮生效。',
+      thoughtflow_inject_on: '每轮注入：开',
+      thoughtflow_inject_off: '每轮注入：关',
+      thoughtflow_inject_hint: '关掉之后，这段总纲和【本轮开口前】那句提醒都不再注入，退稿检查照旧。',
+      thoughtflow_inject_saved: '已切换，下一轮生效。',
+      thoughtflow_inject_failed: '切换失败：{msg}',
       thoughtflow_body_title: '总纲正文',
       thoughtflow_body_hint: '需保留两行锚点（<!-- BEGIN sansan:rules --> 与 <!-- END sansan:rules -->），用于标记规则段的位置。两行之间留空即可，保存时会填入下方「规则段」的内容。',
       thoughtflow_stale: '当前运行的插件版本较旧，识别不到新字段。请在插件中心关闭后重新启用本插件。',
@@ -252,6 +257,11 @@ window.__ModuleLoader__.load({
 
       thoughtflow_title: 'Thought flow',
       thoughtflow_intro: 'Injected verbatim into the system prompt, ahead of the persona card. Save to apply from the next turn.',
+      thoughtflow_inject_on: 'Inject every turn: on',
+      thoughtflow_inject_off: 'Inject every turn: off',
+      thoughtflow_inject_hint: 'When off, neither this body nor the "before you speak" reminder is injected; the rewrite check still runs.',
+      thoughtflow_inject_saved: 'Switched; applies from the next turn.',
+      thoughtflow_inject_failed: 'Switch failed: {msg}',
       thoughtflow_body_title: 'Body',
       thoughtflow_body_hint: 'Keep both anchor lines (<!-- BEGIN sansan:rules --> and <!-- END sansan:rules -->); they mark where the rules block goes. Leave the space between them empty: the box below is filled in on save.',
       thoughtflow_stale: 'An older version of this plugin is running and does not read the new fields. Disable and re-enable the plugin in the plugin center.',
@@ -466,6 +476,27 @@ window.__ModuleLoader__.load({
         gap: 10,
       },
       title: { margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--dsw-alias-label-primary)' },
+      cardHead: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
+      toggle: {
+        padding: '4px 10px',
+        borderRadius: 999,
+        border: '1px solid var(--dsw-alias-border-l3)',
+        background: 'transparent',
+        color: 'var(--dsw-alias-label-tertiary)',
+        fontSize: 12,
+        cursor: 'pointer',
+        whiteSpace: 'nowrap',
+      },
+      toggleOn: {
+        padding: '4px 10px',
+        borderRadius: 999,
+        border: 'none',
+        background: 'var(--dsw-alias-state-business-primary)',
+        color: '#fff',
+        fontSize: 12,
+        cursor: 'pointer',
+        whiteSpace: 'nowrap',
+      },
       moduleCard: {
           display: 'flex',
           alignItems: 'center',
@@ -1135,6 +1166,14 @@ window.__ModuleLoader__.load({
         var stale = staleState[0]
         var setStale = staleState[1]
 
+        var injectState = React.useState(null)
+        var inject = injectState[0]
+        var setInject = injectState[1]
+
+        var injectBusyState = React.useState(false)
+        var injectBusy = injectBusyState[0]
+        var setInjectBusy = injectBusyState[1]
+
         var ready = snap !== null
         var dirty = ready && (body !== snap.body || rules !== snap.rules)
         var anchorOk = hasAnchor(body)
@@ -1172,6 +1211,45 @@ window.__ModuleLoader__.load({
         React.useEffect(function () {
           load()
         }, [])
+
+        // 注入开关存在插件配置里，跟正文分开读，读不到就当开着。
+        React.useEffect(function () {
+          readJson(API_CONFIG)
+            .then(function (data) {
+              if (!data || data.ok !== true || !data.config) throw new Error('bad response')
+              setInject(data.config.injectThoughtflow !== false)
+            })
+            .catch(function () {
+              setInject(true)
+            })
+        }, [])
+
+        function toggleInject() {
+          if (injectBusy || inject === null) return
+          var next = !inject
+          setInjectBusy(true)
+          setError('')
+          setNotice('')
+          fetch(API_CONFIG, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ injectThoughtflow: next }),
+          })
+            .then(function (res) {
+              return res.json()
+            })
+            .then(function (data) {
+              if (!data || data.ok !== true) throw new Error((data && data.error) || 'bad response')
+              setInject(next)
+              setNotice(t('thoughtflow_inject_saved'))
+            })
+            .catch(function (err) {
+              setError(fill(t('thoughtflow_inject_failed'), 'msg', (err && err.message) || String(err)))
+            })
+            .then(function () {
+              setInjectBusy(false)
+            })
+        }
 
         function save() {
           if (!anchorOk) {
@@ -1226,8 +1304,27 @@ window.__ModuleLoader__.load({
         return h(
           'div',
           { style: S.card },
-          h('h2', { style: S.title }, t('thoughtflow_title')),
-          h('p', { style: S.sub }, t('thoughtflow_intro')),
+          h(
+            'div',
+            { style: S.cardHead },
+            h(
+              'div',
+              { style: { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 } },
+              h('h2', { style: S.title }, t('thoughtflow_title')),
+              h('p', { style: S.sub }, t('thoughtflow_intro')),
+            ),
+            h(
+              'button',
+              {
+                style: inject ? S.toggleOn : S.toggle,
+                onClick: toggleInject,
+                disabled: injectBusy || inject === null,
+                title: t('thoughtflow_inject_hint'),
+              },
+              inject === null ? t('loading') : inject ? t('thoughtflow_inject_on') : t('thoughtflow_inject_off'),
+            ),
+          ),
+          h('p', { style: S.meta }, t('thoughtflow_inject_hint')),
           h('p', { style: S.meta }, t('file_label') + '：' + ((snap && snap.file) || '…')),
           h(
             'div',

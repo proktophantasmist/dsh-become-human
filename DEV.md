@@ -380,6 +380,16 @@
 - 规则页预览（`/rules/preview`）与写 md 锚点段（`/rules/apply`）走同一个函数，改一处两边同步。改完在插件中心关开一次，`GET /thoughtflow` 的 `defaultRules` 就是新格式，`POST /rules/apply` 把锚点段重写、正文一个字节不动。
 - 顺带记一笔：主人 2026-12-10 手改了两份提示词（`lib/rewrite-prompt.md` 与 `lib/thoughtflow.md`），把「主人」改成「用户」、撤掉退稿威胁和情绪偏好那几段、把正文压成一版更紧凑的中性写法，规则表里的描述也一起换了措辞。以后谁再改这几段，先在设置页读一遍再落笔，别拿旧版当底稿。
 
+### 10.16 思考总纲注入开关、默认换成手改那版（0.18.24）
+
+- 主人 2026-12-10 问：每轮开头注入的提示词，能不能在 UI 里做一个开关和一个修改框。修改框本来就有（思考总纲卡片里正文一框、规则段一框），缺的是开关。
+- 开关字段 `injectThoughtflow`：`DEFAULT_CONFIG` 默认 `true`，`cleanConfig` 里写 `raw?.injectThoughtflow !== false`（只认显式 false，缺省、坏值都算开），存 `~/.dsh/dsh-sansan-humanize/config.json`，跟模型选择一个接口 GET/POST `/config`。设置页那张卡标题行右侧一个 toggle，切换直接 POST，下一轮生效。
+- 一开关管两样：`thoughtflowTextForPrompt()` 关着返回空串（记忆插件的 section 也这么干，空串是安全的）；`agent/pre-step` 里同样先看开关，关着就不贴【本轮开口前】那句提醒。
+- 顺手把「设为默认」做掉：`DEFAULT_REWRITE_MARK` 换成主人 2026-12-10 手改的那份（逐项检查的写法）；`rule-model.js` 的 `DEFAULT_RULES` 按 `config.json` 里他那份同步——seal / dash / not-but / conclude / means 换 hint，weight / one-side / weigh 的 hint 清空，weigh 的 tag 并进「给话估分量」，not-but 与两条软规则升 red，i-take 的 exclude 换成 18 个完整词，新加 `custom-mxh6fhql`（「这句话…认 / 接」句式，id 沿用配置里那条）。
+- 同步完把 `config.json` 里的 `rules` 置空（POST `/config` `{rules:null}`），让规则表真正跟随代码默认，以后改默认能跟着走；否则那份旧副本会一直盖住。
+- 验证：`npm test` 全绿；`GET /config` 有 `injectThoughtflow: true`；`POST /config` 关掉再打开都落盘；`GET /rules` 24 条、与 `DEFAULT_RULES` 逐字段一致（临时 `diff-rules.mjs` 对比后删掉）。
+- 坑：PowerShell 里 `git rev-parse tag^{commit}` 会被拆坏，别用花括号，改 `git rev-list -n 1 tag`。
+
 
 
 
