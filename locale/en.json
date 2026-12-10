@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Become Human",
+    "description": "Checks a first draft before it is sent, holds it back when it fails, and sends one rewrite in its place. The same page edits the thought-flow rules and the rewrite prompt; the rule table is editable, and a pasted sample can be test-run to see which rules hit."
+  }
+}

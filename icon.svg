@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36" fill="none">
+  <title>Become Human</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0f2a5e"/>
+      <stop offset="1" stop-color="#123a7a"/>
+    </linearGradient>
+    <linearGradient id="whale" x1="4" y1="13" x2="30" y2="26" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#60a5fa"/>
+      <stop offset="1" stop-color="#2563eb"/>
+    </linearGradient>
+  </defs>
+  <rect width="36" height="36" rx="8" fill="url(#bg)"/>
+  <!-- 鲸身 -->
+  <path d="M4.6 20.2c.4-4 3.6-6.6 8.4-6.9l10.6-.3c5.2 0 8.1 2.4 8.1 6.4 0 4.4-3.1 6.9-8.4 6.9H10.2c-3.7 0-5.9-2.3-5.6-6.1Z" fill="url(#whale)"/>
+  <!-- 鲸尾 -->
+  <path d="M5.2 19.6c-1.4-2.4-1.5-4.6-.6-6.8.2-.5.8-.6 1.1-.2.9 1.2 1.8 2.1 3.1 2.7.5.2.6.8.2 1.2-1.4 1.4-2.4 2.5-2.8 3.3-.3.6-1 .4-1-.2Z" fill="#3b82f6"/>
+  <!-- 肚皮 -->
+  <path d="M8.4 23.6c3.6 2 9.4 2.5 13.8.6" stroke="#bfdbfe" stroke-width="1.6" stroke-linecap="round" opacity=".85"/>
+  <!-- 鲸眼 -->
+  <circle cx="25.6" cy="18.4" r="2.1" fill="#fff"/>
+  <circle cx="26.3" cy="18.2" r=".9" fill="#0f2a5e"/>
+  <!-- 站在鲸背上的小人 -->
+  <circle cx="15.4" cy="8.6" r="2.9" fill="#fff"/>
+  <path d="M11.9 15.8c.5-2.1 1.9-3.2 3.5-3.2s3 1.1 3.5 3.2l.5 2.2c.1.6-.3 1-.9 1h-6.2c-.6 0-1-.4-.9-1l.5-2.2Z" fill="#fff"/>
+  <!-- 头顶的小水花，呼应喷气 -->
+  <path d="M15.4 3.6v1.6M12.9 4.5l.8 1.2M17.9 4.5l-.8 1.2" stroke="#93c5fd" stroke-width="1.2" stroke-linecap="round"/>
+</svg>
