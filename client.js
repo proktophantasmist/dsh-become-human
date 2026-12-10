@@ -30,6 +30,7 @@ window.__ModuleLoader__.load({
     var CONFIG_NS = 'dsh-sansan-humanize'
     var API_PROMPT = '/api/dsh-sansan-humanize/prompt'
     var API_THOUGHTFLOW = '/api/dsh-sansan-humanize/thoughtflow'
+    var API_REMINDER = '/api/dsh-sansan-humanize/reminder'
     var API_STATS = '/api/dsh-sansan-humanize/stats'
     var API_WORKSPACES = '/api/dsh-sansan-humanize/workspaces'
     var API_CONFIG = '/api/dsh-sansan-humanize/config'
@@ -45,11 +46,15 @@ window.__ModuleLoader__.load({
 
       thoughtflow_title: '思考总纲',
       thoughtflow_intro: '这段正文原样注入系统提示词，位于人设卡之前。修改后保存，下一轮生效。',
-      thoughtflow_inject_on: '每轮注入：开',
-      thoughtflow_inject_off: '每轮注入：关',
-      thoughtflow_inject_hint: '关掉之后，这段总纲和【本轮开口前】那句提醒都不再注入，退稿检查照旧。',
-      thoughtflow_inject_saved: '已切换，下一轮生效。',
-      thoughtflow_inject_failed: '切换失败：{msg}',
+      reminder_title: '本轮开口前',
+      reminder_intro: '每轮贴在这一轮消息末尾的一小段，不进历史。改完保存，下一轮就按新的贴。',
+      reminder_hint: '它是贴在用户消息后面的提醒，位置比系统提示更近。关掉之后整段都不再贴，退稿检查照旧。',
+      reminder_on: '每轮注入：开',
+      reminder_off: '每轮注入：关',
+      reminder_saved: '已保存，下一轮生效。',
+      reminder_failed: '保存失败：{msg}',
+      reminder_empty: '提醒不能是空的；想整段关掉，用上面那个开关。',
+      reminder_toggle_failed: '切换失败：{msg}',
       thoughtflow_body_title: '总纲正文',
       thoughtflow_body_hint: '需保留两行锚点（<!-- BEGIN sansan:rules --> 与 <!-- END sansan:rules -->），用于标记规则段的位置。两行之间留空即可，保存时会填入下方「规则段」的内容。',
       thoughtflow_stale: '当前运行的插件版本较旧，识别不到新字段。请在插件中心关闭后重新启用本插件。',
@@ -257,11 +262,15 @@ window.__ModuleLoader__.load({
 
       thoughtflow_title: 'Thought flow',
       thoughtflow_intro: 'Injected verbatim into the system prompt, ahead of the persona card. Save to apply from the next turn.',
-      thoughtflow_inject_on: 'Inject every turn: on',
-      thoughtflow_inject_off: 'Inject every turn: off',
-      thoughtflow_inject_hint: 'When off, neither this body nor the "before you speak" reminder is injected; the rewrite check still runs.',
-      thoughtflow_inject_saved: 'Switched; applies from the next turn.',
-      thoughtflow_inject_failed: 'Switch failed: {msg}',
+      reminder_title: 'Before you speak',
+      reminder_intro: 'A few lines appended to the end of this turn\'s messages, never entering history. Save to use the new wording from the next turn.',
+      reminder_hint: 'It rides right after the user message, closer than the system prompt. Turn it off and nothing is appended; the rewrite check still runs.',
+      reminder_on: 'Inject every turn: on',
+      reminder_off: 'Inject every turn: off',
+      reminder_saved: 'Saved; applies from the next turn.',
+      reminder_failed: 'Save failed: {msg}',
+      reminder_empty: 'The reminder cannot be empty; use the switch above to turn it off entirely.',
+      reminder_toggle_failed: 'Switch failed: {msg}',
       thoughtflow_body_title: 'Body',
       thoughtflow_body_hint: 'Keep both anchor lines (<!-- BEGIN sansan:rules --> and <!-- END sansan:rules -->); they mark where the rules block goes. Leave the space between them empty: the box below is filled in on save.',
       thoughtflow_stale: 'An older version of this plugin is running and does not read the new fields. Disable and re-enable the plugin in the plugin center.',
@@ -1166,14 +1175,6 @@ window.__ModuleLoader__.load({
         var stale = staleState[0]
         var setStale = staleState[1]
 
-        var injectState = React.useState(null)
-        var inject = injectState[0]
-        var setInject = injectState[1]
-
-        var injectBusyState = React.useState(false)
-        var injectBusy = injectBusyState[0]
-        var setInjectBusy = injectBusyState[1]
-
         var ready = snap !== null
         var dirty = ready && (body !== snap.body || rules !== snap.rules)
         var anchorOk = hasAnchor(body)
@@ -1211,45 +1212,6 @@ window.__ModuleLoader__.load({
         React.useEffect(function () {
           load()
         }, [])
-
-        // 注入开关存在插件配置里，跟正文分开读，读不到就当开着。
-        React.useEffect(function () {
-          readJson(API_CONFIG)
-            .then(function (data) {
-              if (!data || data.ok !== true || !data.config) throw new Error('bad response')
-              setInject(data.config.injectThoughtflow !== false)
-            })
-            .catch(function () {
-              setInject(true)
-            })
-        }, [])
-
-        function toggleInject() {
-          if (injectBusy || inject === null) return
-          var next = !inject
-          setInjectBusy(true)
-          setError('')
-          setNotice('')
-          fetch(API_CONFIG, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', accept: 'application/json' },
-            body: JSON.stringify({ injectThoughtflow: next }),
-          })
-            .then(function (res) {
-              return res.json()
-            })
-            .then(function (data) {
-              if (!data || data.ok !== true) throw new Error((data && data.error) || 'bad response')
-              setInject(next)
-              setNotice(t('thoughtflow_inject_saved'))
-            })
-            .catch(function (err) {
-              setError(fill(t('thoughtflow_inject_failed'), 'msg', (err && err.message) || String(err)))
-            })
-            .then(function () {
-              setInjectBusy(false)
-            })
-        }
 
         function save() {
           if (!anchorOk) {
@@ -1304,27 +1266,8 @@ window.__ModuleLoader__.load({
         return h(
           'div',
           { style: S.card },
-          h(
-            'div',
-            { style: S.cardHead },
-            h(
-              'div',
-              { style: { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 } },
-              h('h2', { style: S.title }, t('thoughtflow_title')),
-              h('p', { style: S.sub }, t('thoughtflow_intro')),
-            ),
-            h(
-              'button',
-              {
-                style: inject ? S.toggleOn : S.toggle,
-                onClick: toggleInject,
-                disabled: injectBusy || inject === null,
-                title: t('thoughtflow_inject_hint'),
-              },
-              inject === null ? t('loading') : inject ? t('thoughtflow_inject_on') : t('thoughtflow_inject_off'),
-            ),
-          ),
-          h('p', { style: S.meta }, t('thoughtflow_inject_hint')),
+          h('h2', { style: S.title }, t('thoughtflow_title')),
+          h('p', { style: S.sub }, t('thoughtflow_intro')),
           h('p', { style: S.meta }, t('file_label') + '：' + ((snap && snap.file) || '…')),
           h(
             'div',
@@ -1406,6 +1349,220 @@ window.__ModuleLoader__.load({
                   onClick: save,
                   title: t('save_title'),
                   disabled: busy || !dirty || body.trim() === '',
+                },
+                busy ? t('saving') : t('save'),
+              ),
+            ),
+          ),
+        )
+      }
+    }
+
+    /**
+     * 【本轮开口前】：一小段文本 + 一个「每轮注入」开关。
+     * 文本落到 lib/reminder.md，开关落到插件配置的 injectReminder，两者互不牵着。
+     */
+    function createReminderEditor(t) {
+      return function ReminderEditor() {
+        var snapState = React.useState(null)
+        var snap = snapState[0]
+        var setSnap = snapState[1]
+
+        var draftState = React.useState('')
+        var draft = draftState[0]
+        var setDraft = draftState[1]
+
+        var busyState = React.useState(true)
+        var busy = busyState[0]
+        var setBusy = busyState[1]
+
+        var noticeState = React.useState('')
+        var notice = noticeState[0]
+        var setNotice = noticeState[1]
+
+        var errorState = React.useState('')
+        var error = errorState[0]
+        var setError = errorState[1]
+
+        var onState = React.useState(null)
+        var on = onState[0]
+        var setOn = onState[1]
+
+        var onBusyState = React.useState(false)
+        var onBusy = onBusyState[0]
+        var setOnBusy = onBusyState[1]
+
+        var ready = snap !== null
+        var dirty = ready && draft !== snap.text
+
+        function adopt(data) {
+          setSnap(data)
+          setDraft(data.text || '')
+        }
+
+        function load() {
+          setBusy(true)
+          setError('')
+          setNotice('')
+          readJson(API_REMINDER)
+            .then(function (data) {
+              if (!data || data.ok !== true) throw new Error((data && data.error) || 'bad response')
+              adopt(data)
+            })
+            .catch(function (err) {
+              setError(fill(t('load_failed'), 'msg', (err && err.message) || String(err)))
+            })
+            .then(function () {
+              setBusy(false)
+            })
+        }
+
+        React.useEffect(function () {
+          load()
+        }, [])
+
+        // 开关跟配置一起读，读不到就当开着。
+        React.useEffect(function () {
+          readJson(API_CONFIG)
+            .then(function (data) {
+              if (!data || data.ok !== true || !data.config) throw new Error('bad response')
+              setOn(data.config.injectReminder !== false)
+            })
+            .catch(function () {
+              setOn(true)
+            })
+        }, [])
+
+        function toggleOn() {
+          if (onBusy || on === null) return
+          var next = !on
+          setOnBusy(true)
+          setError('')
+          setNotice('')
+          fetch(API_CONFIG, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ injectReminder: next }),
+          })
+            .then(function (res) {
+              return res.json()
+            })
+            .then(function (data) {
+              if (!data || data.ok !== true) throw new Error((data && data.error) || 'bad response')
+              setOn(next)
+              setNotice(t('reminder_saved'))
+            })
+            .catch(function (err) {
+              setError(fill(t('reminder_toggle_failed'), 'msg', (err && err.message) || String(err)))
+            })
+            .then(function () {
+              setOnBusy(false)
+            })
+        }
+
+        function post(payload) {
+          setBusy(true)
+          setError('')
+          setNotice('')
+          fetch(API_REMINDER, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify(payload),
+          })
+            .then(function (res) {
+              return res.json()
+            })
+            .then(function (data) {
+              if (!data || data.ok !== true) throw new Error((data && data.error) || 'bad response')
+              adopt(data)
+              var text = t('reminder_saved')
+              if (data.backup) text = text + ' ' + fill(t('backup'), 'path', data.backup)
+              setNotice(text)
+            })
+            .catch(function (err) {
+              setError(fill(t('reminder_failed'), 'msg', (err && err.message) || String(err)))
+            })
+            .then(function () {
+              setBusy(false)
+            })
+        }
+
+        function save() {
+          if (draft.trim() === '') {
+            setError(t('reminder_empty'))
+            return
+          }
+          post({ text: draft })
+        }
+
+        function resetDefault() {
+          if (typeof window !== 'undefined' && !window.confirm(t('reset_confirm'))) return
+          post({ reset: true })
+        }
+
+        function reload() {
+          if (dirty && typeof window !== 'undefined' && !window.confirm(t('reload_confirm'))) return
+          load()
+        }
+
+        var lines = draft === '' ? 0 : draft.split('\n').length
+
+        return h(
+          'div',
+          { style: S.card },
+          h(
+            'div',
+            { style: S.cardHead },
+            h(
+              'div',
+              { style: { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 } },
+              h('h2', { style: S.title }, t('reminder_title')),
+              h('p', { style: S.sub }, t('reminder_intro')),
+            ),
+            h(
+              'button',
+              {
+                style: on ? S.toggleOn : S.toggle,
+                onClick: toggleOn,
+                disabled: onBusy || on === null,
+                title: t('reminder_hint'),
+              },
+              on === null ? t('loading') : on ? t('reminder_on') : t('reminder_off'),
+            ),
+          ),
+          h('p', { style: S.meta }, t('file_label') + '：' + ((snap && snap.file) || '…')),
+          h('p', { style: S.meta }, t('reminder_hint')),
+          h('textarea', {
+            style: Object.assign({}, S.editor, { minHeight: 140 }),
+            spellCheck: false,
+            value: draft,
+            disabled: busy && !ready,
+            onChange: function (event) {
+              setDraft(event.target.value)
+              setNotice('')
+              setError('')
+            },
+          }),
+          h(
+            'div',
+            { style: S.row },
+            error !== ''
+              ? h('p', { style: S.err }, error)
+              : notice !== ''
+                ? h('p', { style: S.ok }, notice)
+                : h('span', { style: S.meta }, lines + ' ' + t('lines') + ' · ' + draft.length + ' ' + t('chars')),
+            h(
+              'div',
+              { style: { display: 'flex', gap: 8, alignItems: 'center' } },
+              h('button', { style: S.btn, onClick: reload, title: t('reload_title'), disabled: busy }, t('reload')),
+              h('button', { style: S.btn, onClick: resetDefault, disabled: busy || !ready }, t('reset')),
+              h(
+                'button',
+                {
+                  style: dirty && draft.trim() !== '' && !busy ? S.btnPrimary : S.btn,
+                  onClick: save,
+                  title: t('save_title'),
+                  disabled: busy || !dirty || draft.trim() === '',
                 },
                 busy ? t('saving') : t('save'),
               ),
@@ -3621,6 +3778,7 @@ window.__ModuleLoader__.load({
       var t = ctx.locale.bind(NS)
 
       var ThoughtflowEditor = createThoughtflowEditor(t)
+      var ReminderEditor = createReminderEditor(t)
       var PromptEditor = createEditor(t, {
         api: API_PROMPT,
         titleKey: 'prompt_title',
@@ -3657,6 +3815,7 @@ window.__ModuleLoader__.load({
                 'div',
                 { style: S.stack },
                 h(ThoughtflowEditor, {}),
+                h(ReminderEditor, {}),
                 h(PromptEditor, {}),
                 h(ConfigCard, {}),
                 h(WorkspaceCard, {}),

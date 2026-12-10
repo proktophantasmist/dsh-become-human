@@ -390,6 +390,14 @@
 - 验证：`npm test` 全绿；`GET /config` 有 `injectThoughtflow: true`；`POST /config` 关掉再打开都落盘；`GET /rules` 24 条、与 `DEFAULT_RULES` 逐字段一致（临时 `diff-rules.mjs` 对比后删掉）。
 - 坑：PowerShell 里 `git rev-parse tag^{commit}` 会被拆坏，别用花括号，改 `git rev-list -n 1 tag`。
 
+### 10.17 【本轮开口前】独立成段、可改可关（0.18.25）
+
+- 0.18.24 那版把开关加错了地方：主人要的是【本轮开口前】那段能改能关，不是整段思考总纲。总纲卡片恢复原样，开关和编辑框搬到新卡上。
+- 后端：`REMINDER_FILE` = `lib/reminder.md`、`REMINDER_API_PATH` = `/api/dsh-sansan-humanize/reminder`、`REMINDER_MAX_BYTES` 8KB；`DEFAULT_REMINDER` 只当兜底；`readReminder()` 文件优先、空着或读失败退回默认；`reminderSnapshot` / `saveReminder` / `resetReminder` / `handleReminder` 照 prompt 那套写，备份进 `lib/backups/reminder-*.md`。配置字段 `injectReminder`（`!== false`，缺省算开），pre-step 首行判断，正文每步现读磁盘。
+- 前端：删掉 `thoughtflow_inject_*` 六个键和总纲卡上的开关；新增 `createReminderEditor`（标题行 + toggle、文件路径、hint、textarea、重载 / 恢复默认 / 保存），插在总纲卡之后、改稿提示词之前；zh/en 各加一组 `reminder_*` 键。
+- 验证：`node --check` 两个文件过、`npm test` 全绿；plugin_manager 关开一次 applied。HTTP 直连被 DSH 的 401 挡着，页面上那一下真验收交给主人点。
+- 记一笔：往 `handleThoughtflow` 后面插新段时手滑连 stats 的注释头一起删了，当场补回来，`node --check` 兜住了。
+
 
 
 
