@@ -398,6 +398,16 @@
 - 验证：`node --check` 两个文件过、`npm test` 全绿；plugin_manager 关开一次 applied。HTTP 直连被 DSH 的 401 挡着，页面上那一下真验收交给主人点。
 - 记一笔：往 `handleThoughtflow` 后面插新段时手滑连 stats 的注释头一起删了，当场补回来，`node --check` 兜住了。
 
+### 10.18 提醒消息不再被当成正文送进改稿（0.18.26）
+
+- 现象：15:32 那轮退稿三次，日志里 `rules-first` 命中「缺少情绪标点」，三次 `bypass-retry` 全是「复述提示」（`ECHO_MARKERS` 命中 `【本轮开口前】`）。模型把插件贴的那段提醒当成要改的正文，复述回要发出去的话里。
+- 核验：`messages` 里提醒那条消息确实带 `source: { kind: 'dsh-sansan-humanize', form: 'reminder' }`（临时在 intercept 入口打 `source-diag`，看到 `hasSource: true`、`keys: id,role,content,source`；同时也看到 DSH 自己用 `kind: user / tool / model`）。诊断代码验完删掉，两轮重载确认干净。
+- 修法：`stripForRewrite` 里按 `message.source?.kind === 'dsh-sansan-humanize'` 整条跳过，提醒只参与上下文、不进改稿请求。不靠内容特征判，改提醒文字也不会失灵。
+- 第二次退稿（15:50 那轮）摸到的才是真坑：那轮不是提醒进了改稿，是三三自己的回复在**讨论**这个功能、正文里就写着「【本轮开口前】」，改稿后保留它，而 `ECHO_MARKERS` 只看改稿结果，一律记成「复述提示」，同一段连退三遍。
+- 主人拍了板：提醒已经从改稿里摘干净了，复述检测就多余，留着只会误伤。整条删掉：`ECHO_MARKERS` 常量、`echo` 计算、`lastHits` 里那一项、重试反馈里那句、放行条件里 `!echo` 一并撤掉，退不退只看规则和工具格式。`BYPASS_IDENTITY` 里那句「别复述提示」留着当提醒，不参与判定。
+- 教训：检测字段也好、检测标记也好，判据要管住源头再管结果，两头都挂着同一件事迟早打架。
+- 坑：临时诊断日志写在包根 `capture/rewrite-errors.jsonl`（`CAPTURE_DIR`），不是 `~/.dsh` 底下；先找错地方扑了个空。
+
 
 
 
