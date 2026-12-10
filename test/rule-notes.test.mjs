@@ -4,7 +4,7 @@
  * 2026-12-10 主人定：退稿提示词要按规则自动生成，
  * 频率、次数类规则列规则和词表，不单列某一句，免得模型只改一句。
  */
-import { DEFAULT_RULES } from '../lib/rule-model.js'
+import { DEFAULT_RULES, RULE_BUILDERS, generateRulesPrompt } from '../lib/rule-model.js'
 import { compileRules, evaluateRuleTable, renderHitNotes } from '../lib/rule-engine.js'
 import { stripForCheck } from '../lib/rules.js'
 
@@ -54,6 +54,28 @@ const mixedNote = renderHitNotes(report('我记下了这句话，两个都不错
 check('提示里有档位定义', mixedNote.includes('红档＝必须修改') && mixedNote.includes('黄档＝软规则'))
 check('红档那条带红档标', mixedNote.includes('[红档] 签收式认领'))
 check('黄档那条带黄档标', mixedNote.includes('[黄档] 端水'))
+
+/* ---------- 六、词表最多列五个，总字数不超过二十个 ---------- */
+
+const promptText = generateRulesPrompt(DEFAULT_RULES)
+check('语气词列五个，词表没列完挂「等」', promptText.includes('喵、捏、嗷、哇、呜呜等'))
+check('情绪标点列满五个', promptText.includes('~、～、…、？、?」'))
+
+const longWords = ['这是一个很长的词甲', '这是一个很长的词乙', '这是一个很长的词丙']
+const longRule = {
+  id: 'long-words',
+  tag: '长词测试',
+  severity: 'red',
+  hint: '别这样写',
+  rate: { kind: 'percent', min: 100, max: 100 },
+  expr: RULE_BUILDERS.term('exclude', 'anywhere', [RULE_BUILDERS.wordlist(longWords, '长词')]),
+  exclude: null,
+}
+const longText = generateRulesPrompt([longRule])
+check(
+  '超过二十个字就少列一个',
+  longText.includes('这是一个很长的词甲、这是一个很长的词乙等') && !longText.includes('这是一个很长的词丙'),
+)
 
 /* ---------- 汇总 ---------- */
 

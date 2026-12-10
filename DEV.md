@@ -433,6 +433,16 @@
 - 测试补了三断言（档位定义、红档标、黄档标）在 `test/rule-notes.test.mjs` 第五节。
 - 坑：改 README 版本线时别拿旧条目当锚点整段替换，一不留神把上一条记录顶掉；这次 0.18.28 那条被 0.18.29 覆盖过一次，当场补回。
 
+### 10.22 词表列举最多五个、超二十字收短（0.18.31）
+
+- 起因：主人问「词表列举的规则是什么，固定前三个词吗」，得知是「按顺序截前三个 + 等」后定新规则：最多列五个，拼出来超过二十个字就从尾巴减。
+- `lib/rule-model.js` 新增 `LIST_WORDS = 5`、`LIST_BUDGET = 20` 和 `pickWords(words)`：按词表顺序取，取到第五个或拼出来超过二十字就停，返回 `{ words, more }`。
+- 四处列举统一走它：`readItem`（词表读法）、`shortWords`（谓词描述，删掉原 `PREDICATE_WORDS`）、`readRuleBody` 的排除词尾巴、`skelNode` 的 exclude 骨架；超过预算的尾巴用「等」收。
+- 顺手修了一处：`skelNode` 原来对词表先按 `PUNCT_ONLY` 过滤再拼，情绪标点全是纯标点，被滤得只剩三个；现在 exclude 分支不过滤，五个标点都列得出来，include 分支保留过滤。
+- `lib/thoughtflow.md` 手写那两行同步成「喵、捏、嗷、哇、呜呜」和「~、～、…、？、?」。
+- 测试：`test/rule-notes.test.mjs` 加第六节（语气词列五个、情绪标点列满五个、长词表超二十字少列一个），`npm test` 全绿。
+- 坑：`skelNode` 的 exclude 拼「等」不带空格，`shortWords` 拼「 等」带空格，写断言时别混。
+
 
 
 
