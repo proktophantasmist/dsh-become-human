@@ -36,24 +36,24 @@ check('频率规则列出词表', freqNote.includes('「喵」「捏」「嗷」
 check('整段一句语气词都没有才命中', report(freqText).hits.some((hit) => hit.id === 'particle-short'))
 check('挂了语气词就不再命中', !report('三三把清单列好了喵~').hits.some((hit) => hit.id === 'particle-short'))
 
-/* ---------- 三、黄档：第一遍一条就脏，第二遍放过 ---------- */
+/* ---------- 三、软规则：第一遍一条就脏，第二遍放过 ---------- */
 
 const hedgeText = '两个都不错喵~'
-check('第一遍一条黄就判脏', report(hedgeText, 0).dirty)
-check('第二遍黄档放过', !report(hedgeText, 1).dirty)
-check('红档第二遍照样判脏', report('我记下了喵~', 1).dirty)
+check('第一遍一条软规则就判脏', report(hedgeText, 0).dirty)
+check('第二遍软规则放过', !report(hedgeText, 1).dirty)
+check('硬规则第二遍照样判脏', report('我记下了喵~', 1).dirty)
 
 /* ---------- 四、Markdown 豁免 ---------- */
 
 const fenced = ['说明一下喵~', '```js', '我记下了', '```'].join('\n')
 check('代码块里的命中不算', report(fenced).hits.every((hit) => hit.id !== 'seal'))
 
-/* ---------- 五、每条命中注明红档黄档 ---------- */
+/* ---------- 五、每条命中注明硬规则软规则 ---------- */
 
 const mixedNote = renderHitNotes(report('我记下了这句话，两个都不错喵~'))
-check('提示里有档位定义', mixedNote.includes('红档＝必须修改') && mixedNote.includes('黄档＝软规则'))
-check('红档那条带红档标', mixedNote.includes('[红档] 签收式认领'))
-check('黄档那条带黄档标', mixedNote.includes('[黄档] 端水'))
+check('提示里有档位定义', mixedNote.includes('硬规则＝必须修改') && mixedNote.includes('软规则＝建议修改'))
+check('硬规则那条带硬规则标', mixedNote.includes('[硬规则] 签收式认领'))
+check('软规则那条带软规则标', mixedNote.includes('[软规则] 端水'))
 
 /* ---------- 六、词表最多列五个，总字数不超过二十个 ---------- */
 
