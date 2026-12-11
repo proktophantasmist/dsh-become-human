@@ -1,11 +1,26 @@
 /**
  * 出口检查的 markdown 豁免：代码块、表格、行内代码里的东西不算人话。
  *
- * 用红档短语当探针（命中一条就脏），这样"摘没摘掉"一眼看得出来。
+ * 用一条「我记下了」的红规则当探针（命中就脏），这样「摘没摘掉」一眼看得出来。
+ * 不用默认规则表：那里还有语气词、情绪标点两条按句算的红规则，
+ * 剥完只剩几个光秃秃的短句时它们也会命中，探针就分不清是谁抓的。
  */
-import { evaluate, stripMarkdownBlocks } from '../lib/rules.js'
+import { RULE_BUILDERS } from '../lib/rule-model.js'
+import { compileRules, evaluateRuleTable } from '../lib/rule-engine.js'
+import { stripForCheck, stripMarkdownBlocks } from '../lib/rules.js'
 
 const DIRTY = '我记下了'
+
+const probe = {
+  id: 'probe-seal',
+  tag: '探针',
+  severity: 'red',
+  hint: '别用打勾的话把话收走。',
+  rate: null,
+  expr: RULE_BUILDERS.term('include', 'anywhere', [RULE_BUILDERS.wordlist([DIRTY], '探针词')]),
+  exclude: null,
+}
+const compiled = compileRules([probe])
 
 const cases = []
 function check(name, ok, extra = '') {
@@ -14,7 +29,7 @@ function check(name, ok, extra = '') {
 }
 
 function dirty(text) {
-  return evaluate(text).dirty
+  return evaluateRuleTable(stripForCheck(text), compiled).dirty
 }
 
 /* ---------- 一、围栏代码块 ---------- */

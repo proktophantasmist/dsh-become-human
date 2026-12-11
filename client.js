@@ -1,7 +1,7 @@
 /**
  * dsh-become-human — 浏览器（client）半侧
  *
- * 三块东西，一套 locale：
+ * 三处界面，共用一套 locale：
  *   ① 设置页「大肥鱼变人」：思考总纲 + 改稿提示词，两块编辑器并排，各存各的；
  *   ② 插件中心 → 本组合包详情页（plugins.bundle.config，键 = 包名）；
  *   ③ 会话头右侧常驻小徽标：显示上一轮被退稿几次。
@@ -13,7 +13,7 @@
  *   POST /api/dsh-become-human/prompt      → 存新的 / { reset: true } 恢复内置
  *   GET  /api/dsh-become-human/stats       → 上一轮退稿次数与命中规则
  *
- * 两处正文宿主都是每轮现读磁盘，保存完不用重启。
+ * 两处正文宿主每轮都从磁盘重新读取，保存后不用重启。
  */
 window.__ModuleLoader__.load({
   id: 'dsh-become-human',
@@ -48,7 +48,8 @@ window.__ModuleLoader__.load({
       thoughtflow_intro: '这段正文原样注入系统提示词，位于人设卡之前。修改后保存，下一轮生效。',
       reminder_title: '本轮开口前',
       reminder_intro: '每轮贴在这一轮消息末尾的一小段，不进历史。改完保存，下一轮就按新的贴。',
-      reminder_hint: '它是贴在用户消息后面的提醒，位置比系统提示更近。关掉之后整段都不再贴，退稿检查照旧。',
+      reminder_hint: '它附加在用户消息之后，位置比系统提示更近。关闭后整段不再附加，退稿检查照常进行。',
+      reminder_toggle_title: '开启或关闭每轮注入',
       reminder_on: '每轮注入：开',
       reminder_off: '每轮注入：关',
       reminder_saved: '已保存，下一轮生效。',
@@ -59,18 +60,18 @@ window.__ModuleLoader__.load({
       thoughtflow_body_hint: '需保留两行锚点（<!-- BEGIN sansan:rules --> 与 <!-- END sansan:rules -->），用于标记规则段的位置。两行之间留空即可，保存时会填入下方「规则段」的内容。',
       thoughtflow_stale: '当前运行的插件版本较旧，识别不到新字段。请在插件中心关闭后重新启用本插件。',
       reload_title: '重新读取磁盘内容，未保存的修改将丢失',
-      save_title: '将两处内容写回文件，规则段写入锚点之间',
+      save_title: '把正文和规则段写回文件',
       thoughtflow_anchor_missing: '正文中未找到规则锚点，需保留 BEGIN / END 两行标记才能保存。',
       thoughtflow_rules_title: '规则段',
-      thoughtflow_rules_intro: '本段由规则表自动生成，也可直接编辑；手动编辑会覆盖生成结果，点下方的「恢复默认规则段」可按当前规则表重新生成。保存时写入正文锚点之间。',
+      thoughtflow_rules_intro: '本段由规则表自动生成，也可以直接编辑；手动编辑会覆盖生成结果，点下方的「恢复默认规则段」可按当前规则表重新生成。',
       thoughtflow_rules_regenerate: '恢复默认规则段',
       thoughtflow_rules_regenerated: '规则段已按当前规则表重新生成，点击保存后写入。',
       thoughtflow_rules_autofill: '锚点之间原为空，已按当前规则表填充；点击保存后写入文件。',
-      thoughtflow_rules_empty: '规则段为空时审稿规则不会生效，请先填写内容。',
+      thoughtflow_rules_empty: '规则段不能为空。审稿判定由「规则」页的规则表负责，这一段只是注入思考总纲的文本。',
 
       prompt_title: '改稿提示词',
       prompt_intro: '首稿被拦截并改写时，这段提示词会随请求一起下发。',
-      prompt_hint: '本段原样追加在系统提示之后，修改内容即修改改稿要求。',
+      prompt_hint: '本段拼在改稿请求的最后一条用户消息里，位于待改正文之前；修改内容即修改改稿要求。',
       prompt_empty: '提示词为空时，被拦截的稿件没有改稿依据。',
 
       file_label: '文件',
@@ -99,9 +100,9 @@ window.__ModuleLoader__.load({
       stats_line: '上一轮退稿 {n} 次',
       stats_zero: '上一轮未退稿，首稿已直接发出。',
       stats_at: '时间 {t}',
-      stats_hits: '最后一次命中：{list}',
+      stats_hits: '首稿命中：{list}',
       stats_outcome_clean: '改写后通过检查并发出。',
-      stats_outcome_giveup: '改写未通过检查，已发出较干净的一版。',
+      stats_outcome_giveup: '改写未通过检查：改到次数上限时发出最后一版，改稿请求失败时发出第一稿原文。',
       stats_loading: '正在读取…',
       stats_failed: '读取失败：{msg}',
 
@@ -112,7 +113,7 @@ window.__ModuleLoader__.load({
       badge_title: '上一轮退稿 {n} 次 · {t}',
 
       workspace_title: '不审稿的工作区',
-      workspace_intro: '勾选的工作区不做检查：回复原样发出，不检查语气与标点，也不做改写。适用于正文不进入聊天消息的会话。',
+      workspace_intro: '从下拉列表加入的工作区不做检查：回复原样发出，不检查语气与标点，也不做改写。适用于正文不进入聊天消息的会话。',
       workspace_none: '尚未排除任何工作区，所有会话均照常审稿。',
       workspace_pick: '选择要加入的工作区',
       workspace_empty: '当前没有可选的工作区。',
@@ -122,7 +123,7 @@ window.__ModuleLoader__.load({
       workspace_save_failed: '保存失败：{msg}',
 
       config_title: '模型选择',
-      config_intro: '改稿请求使用哪条线的哪个模型、想多深。可选项从 DSH 里现读，装了什么就能选什么；与主会话的选择互不影响。',
+      config_intro: '改稿请求使用哪个提供方、模型和思考强度。可选项从 DSH 读取，装了什么就能选什么；与主会话的选择互不影响。',
       route_label: '提供方',
       model_label: '模型',
       model_flash: 'V4.1 Flash（速度快、成本低）',
@@ -131,17 +132,19 @@ window.__ModuleLoader__.load({
       effort_default_mark: '（默认）',
       config_catalog_loading: '正在读取模型目录…',
       config_catalog_failed: '读不到模型目录，暂时只有当前选中这一项；主程序那边装好之后刷新这页再来。',
-      config_catalog_hint: '选项和思考强度都从 DSH 里读，换了模型能选的档也跟着换；主程序加了新的提供方或模型，刷新这页就能看见。',
+      config_catalog_hint: '换了模型，可选的思考强度也跟着换。模型目录在宿主端缓存五分钟，主程序新增提供方或模型后，要等缓存过期再刷新这页才能看见。',
       config_load_failed: '读取失败：{msg}',
       config_save_failed: '保存失败：{msg}',
       config_saved: '已保存，下一轮生效。',
       config_attempts_label: '最高退稿次数',
-      config_attempts_hint: '一轮最多改几遍；到这个次数还脏，就把最后一版放出去，不再重试。填 1–10。',
+      config_attempts_hint: '一轮最多改几遍；到这个次数还不合格，就发出最后一版，不再重试。填 1–10，超出范围的值不会保存。',
+      config_recent_turns_label: '带上最近几轮',
+      config_recent_turns_hint: '改稿时把最近几轮对话一起发给模型，让它知道刚才在聊什么；0 表示只带本轮。填 0–20，超出范围的值不会保存。',
 
       tab_settings: '设置',
       tab_rules: '规则',
       rules_title: '审稿规则',
-      rules_intro: '命中这些词句与句式的回复会被拦截。每条规则一张卡片，块自左向右依次匹配。可在下方粘贴文本试跑，查看命中的规则。',
+      rules_intro: '命中这些词句与句式的回复会被拦截。每条规则一张卡片，块自左向右依次匹配，∧ 表示「且」，∨ 表示「或」。可在下方粘贴文本试跑，查看命中的规则。',
       rules_loading: '正在读取规则…',
       rules_failed: '规则读取失败：{msg}',
       rules_count: '共 {n} 条规则',
@@ -164,8 +167,6 @@ window.__ModuleLoader__.load({
       rules_wild_any: '任意字',
       rules_wild_range: '{a}~{b} 字',
       rules_wild_fixed: '整 {a} 字',
-      rules_rate_percent: '命中 {a}%~{b}% 的句子',
-      rules_rate_count: '命中 {a}~{b} 句',
       rules_rate: '频率',
       rules_rate_none: '不设',
       rules_rate_by_percent: '按百分比',
@@ -234,18 +235,18 @@ window.__ModuleLoader__.load({
       rules_desc_rate_count: '整篇命中 {a}~{b} 句',
       rules_desc_sev_red: '判硬规则',
       rules_desc_sev_yellow: '判软规则',
-      rules_sev_help: '硬规则：命中即退稿。软规则：首次命中时退稿提醒，之后放行。',
+      rules_sev_help: '硬规则：任何一遍命中都退稿。软规则：首稿命中即退稿，改写稿再命中只提醒、不退稿。',
       rules_preview: '生成提示词',
       rules_preview_title: '提示词预览',
-      rules_preview_hint: '同一标签的规则归为一组。点击「写入两份提示词」后，本段内容将写入思考总纲与改稿提示词，无需手动复制。',
+      rules_preview_hint: '同一标签的规则归为一组。点击「写入思考总纲」后，本段内容会写入思考总纲的规则锚点之间。下方文本框只读，内容按当前规则表生成。',
       rules_preview_failed: '生成失败：{msg}',
       rules_exclude: '排除词',
       rules_exclude_hint: '每行一个词，句中出现任意一个即放过',
-      rules_apply: '写入两份提示词',
+      rules_apply: '写入思考总纲',
       rules_applied: '已写入：{names}',
       rules_apply_failed: '写入失败：{msg}',
       rules_check_failed: '校验未通过：{msg}',
-      rules_workspace_hint: '自左向右匹配：块之间的「且」「或」为连接关系，括号内为一组。点击卡片可设置，按住可拖动排序。',
+      rules_workspace_hint: '自左向右匹配：块之间的「且」「或」为连接关系，括号内为一组。点击关键词块可设置，按住可拖动排序；点击「且」「或」卡片会在两者之间切换。',
       rules_add_term: '+ 关键词块',
       rules_add_paren: '+ 左括号',
       rules_add_close: '+ 右括号',
@@ -256,6 +257,16 @@ window.__ModuleLoader__.load({
       rules_module_empty: '（暂无模块）',
       rules_term_empty_hint: '点击填写',
       rules_term_edit: '关键词块设置',
+      rules_keyword_placeholder: '按字面匹配，区分大小写，不支持正则',
+      rules_wild_min_label: '最少',
+      rules_wild_max_label: '最多',
+      rules_wild_hint: '上限留空表示不限字数，此时下限不生效。',
+      rules_rate_min_label: '下限',
+      rules_rate_max_label: '上限',
+      rules_rate_hint: '按百分比时按句数计算，按次数时按整篇计算；超出范围的值不会生效。',
+      rules_pos_hint: '「边界」要求匹配内容的前后都是标点或空白。',
+      rules_tag_hint: '标签同时是卡片标题和退稿反馈里的规则名。',
+      rules_native_hint: '原生正则规则不能在界面上编辑。',
       rules_remove_term: '删除这一块',
     }
 
@@ -266,7 +277,8 @@ window.__ModuleLoader__.load({
       thoughtflow_intro: 'Injected verbatim into the system prompt, ahead of the persona card. Save to apply from the next turn.',
       reminder_title: 'Before you speak',
       reminder_intro: 'A few lines appended to the end of this turn\'s messages, never entering history. Save to use the new wording from the next turn.',
-      reminder_hint: 'It rides right after the user message, closer than the system prompt. Turn it off and nothing is appended; the rewrite check still runs.',
+      reminder_hint: 'It is appended after the user message, closer than the system prompt. Turn it off and nothing is appended; the rewrite check still runs.',
+      reminder_toggle_title: 'Turn per-turn injection on or off',
       reminder_on: 'Inject every turn: on',
       reminder_off: 'Inject every turn: off',
       reminder_saved: 'Saved; applies from the next turn.',
@@ -277,18 +289,18 @@ window.__ModuleLoader__.load({
       thoughtflow_body_hint: 'Keep both anchor lines (<!-- BEGIN sansan:rules --> and <!-- END sansan:rules -->); they mark where the rules block goes. Leave the space between them empty: the box below is filled in on save.',
       thoughtflow_stale: 'An older version of this plugin is running and does not read the new fields. Disable and re-enable the plugin in the plugin center.',
       reload_title: 'Re-read from disk; unsaved edits in both boxes are lost',
-      save_title: 'Write both boxes back to the file, using the rules box between the anchors',
+      save_title: 'Write the body and the rules block back to the file',
       thoughtflow_anchor_missing: 'No rule anchor in the body. Keep both BEGIN and END lines to save.',
       thoughtflow_rules_title: 'Rules block',
-      thoughtflow_rules_intro: 'Generated from the rule table and editable here; manual edits override the generated text, and "Restore default rules block" below rebuilds it from the current rules. Saved into the body between the anchors.',
+      thoughtflow_rules_intro: 'Generated from the rule table and editable here; manual edits override the generated text, and "Restore default rules block" below rebuilds it from the current rules.',
       thoughtflow_rules_regenerate: 'Restore default rules block',
       thoughtflow_rules_regenerated: 'Rules block rebuilt from the current table; save to write it back.',
       thoughtflow_rules_autofill: 'The anchor was empty, so a block was laid out from the current table; save to write it in.',
-      thoughtflow_rules_empty: 'An empty rules block means no review section; fill it in first.',
+      thoughtflow_rules_empty: 'The rules block cannot be empty. Review is decided by the rule table on the Rules tab; this block is only text injected into the thought flow.',
 
       prompt_title: 'Rewrite prompt',
       prompt_intro: 'Appended when a first draft is held back for a rewrite.',
-      prompt_hint: 'Appended verbatim to the system prompt.',
+      prompt_hint: 'Placed in the last user message of the rewrite request, ahead of the draft to rewrite.',
       prompt_empty: 'An empty prompt leaves a held-back draft with nothing to rewrite from.',
 
       file_label: 'File',
@@ -317,9 +329,9 @@ window.__ModuleLoader__.load({
       stats_line: '{n} rewrite(s) last turn',
       stats_zero: 'No rewrites last turn; the first draft was sent.',
       stats_at: 'at {t}',
-      stats_hits: 'Last hit: {list}',
+      stats_hits: 'First-draft hits: {list}',
       stats_outcome_clean: 'Passed the check after the rewrite and was sent.',
-      stats_outcome_giveup: 'Did not pass the check; the cleanest draft was sent.',
+      stats_outcome_giveup: 'Did not pass the check: the last draft is sent when the rewrite limit is reached, and the original first draft is sent when the rewrite request fails.',
       stats_loading: 'Loading…',
       stats_failed: 'Load failed: {msg}',
 
@@ -330,7 +342,7 @@ window.__ModuleLoader__.load({
       badge_title: '{n} rewrite(s) last turn · {t}',
 
       workspace_title: 'Workspaces without review',
-      workspace_intro: 'Checked workspaces skip the review: no tone check, no punctuation check, no rewrite. Sessions whose text never reaches the chat, such as QQ, belong here.',
+      workspace_intro: 'Workspaces added from the list skip the review: no tone check, no punctuation check, no rewrite. Sessions whose text never reaches the chat, such as QQ, belong here.',
       workspace_none: 'No workspace is skipped yet; every session here is still checked.',
       workspace_pick: 'Add a workspace',
       workspace_empty: 'No workspaces available.',
@@ -349,17 +361,19 @@ window.__ModuleLoader__.load({
       effort_default_mark: ' (default)',
       config_catalog_loading: 'Reading the model catalog…',
       config_catalog_failed: 'The catalog could not be read, so only the current pick is listed. Install it in the main app, then reload this page.',
-      config_catalog_hint: 'Options and thinking levels both come from DSH: switching models changes the levels offered. After the main app gains a provider or model, reload this page to see it.',
+      config_catalog_hint: 'Switching models changes the thinking levels offered. The catalog is cached for five minutes on the host side, so a provider or model added in the main app only shows up after the cache expires and this page is reloaded.',
       config_load_failed: 'Load failed: {msg}',
       config_save_failed: 'Save failed: {msg}',
       config_saved: 'Saved. Active from the next turn.',
       config_attempts_label: 'Max rewrites',
-      config_attempts_hint: 'How many times one turn may be rewritten; at this count the last draft goes out. Enter 1–10.',
+      config_attempts_hint: 'How many times one turn may be rewritten; at this count the last draft goes out. Enter 1–10; values outside the range are not saved.',
+      config_recent_turns_label: 'Recent turns',
+      config_recent_turns_hint: 'Include the last N rounds of dialogue so the rewriter knows what was being discussed; 0 means current message only. Enter 0–20; values outside the range are not saved.',
 
       tab_settings: 'Settings',
       tab_rules: 'Rules',
       rules_title: 'Review rules',
-      rules_intro: 'These phrases and patterns are caught before sending. Each card is one rule, its blocks matched left to right. Paste a paragraph in the box below to see which rules fire.',
+      rules_intro: 'These phrases and patterns are caught before sending. Each card is one rule, its blocks matched left to right; ∧ means "and", ∨ means "or". Paste a paragraph in the box below to see which rules fire.',
       rules_loading: 'Loading rules…',
       rules_failed: 'Failed to load rules: {msg}',
       rules_count: '{n} rules',
@@ -382,8 +396,6 @@ window.__ModuleLoader__.load({
       rules_wild_any: 'any chars',
       rules_wild_range: '{a}~{b} chars',
       rules_wild_fixed: 'exactly {a} chars',
-      rules_rate_percent: 'fires on {a}%~{b}% of sentences',
-      rules_rate_count: 'fires {a}~{b} times',
       rules_rate: 'rate',
       rules_rate_none: 'none',
       rules_rate_by_percent: 'by percent',
@@ -452,18 +464,18 @@ window.__ModuleLoader__.load({
       rules_desc_rate_count: 'hits {a}~{b} sentences',
       rules_desc_sev_red: 'hard rule',
       rules_desc_sev_yellow: 'soft rule',
-      rules_sev_help: 'Hard rule: a hit bounces the reply. Soft rule: the first hit bounces with a reminder, later hits pass.',
+      rules_sev_help: 'Hard rule: a hit in any draft bounces the reply. Soft rule: a hit in the first draft bounces it; a hit in a rewritten draft only reminds and passes.',
       rules_preview: 'Generate prompt',
       rules_preview_title: 'Prompt preview',
-      rules_preview_hint: 'Rules sharing a tag are grouped together. Click "Write into both prompts" to write this block into the thought-flow body and the rewrite prompt, no copy-paste needed.',
+      rules_preview_hint: 'Rules sharing a tag are grouped together. Click "Write to thought flow" to write this block between the rule anchors of the thought-flow body. The box below is read-only and generated from the current rule table.',
       rules_preview_failed: 'Generation failed: {msg}',
       rules_exclude: 'Exclude words',
       rules_exclude_hint: 'One word per line; a sentence containing any of them passes',
-      rules_apply: 'Write into both prompts',
+      rules_apply: 'Write to thought flow',
       rules_applied: 'Written: {names}',
       rules_apply_failed: 'Write failed: {msg}',
       rules_check_failed: 'Check failed: {msg}',
-      rules_workspace_hint: 'Matched left to right: "and" / "or" between blocks join them, brackets hold a group. Click a card for settings, hold and drag to reorder.',
+      rules_workspace_hint: 'Matched left to right: "and" / "or" between blocks join them, brackets hold a group. Click a keyword block for settings, hold and drag to reorder; clicking an "and" / "or" card switches it to the other.',
       rules_add_term: '+ keyword block',
       rules_add_paren: '+ (',
       rules_add_close: '+ )',
@@ -474,6 +486,16 @@ window.__ModuleLoader__.load({
       rules_module_empty: '(no blocks)',
       rules_term_empty_hint: 'Click to fill',
       rules_term_edit: 'Keyword block settings',
+      rules_keyword_placeholder: 'Matched literally, case-sensitive, no regex',
+      rules_wild_min_label: 'Min',
+      rules_wild_max_label: 'Max',
+      rules_wild_hint: 'Leave the maximum empty for no upper limit; the minimum is ignored then.',
+      rules_rate_min_label: 'Min',
+      rules_rate_max_label: 'Max',
+      rules_rate_hint: 'Percent is counted over sentences, count over the whole reply; values outside the range have no effect.',
+      rules_pos_hint: '"Boundary" requires punctuation or whitespace on both sides of the match.',
+      rules_tag_hint: 'The tag is both the card title and the rule name shown in rewrite feedback.',
+      rules_native_hint: 'Native regex rules cannot be edited here.',
       rules_remove_term: 'Delete this block',
     }
 
@@ -1373,7 +1395,7 @@ window.__ModuleLoader__.load({
 
     /**
      * 【本轮开口前】：一小段文本 + 一个「每轮注入」开关。
-     * 文本落到 lib/reminder.md，开关落到插件配置的 injectReminder，两者互不牵着。
+     * 文本存放在 lib/reminder.md，开关保存在插件配置的 injectReminder，两者各自独立。
      */
     function createReminderEditor(t) {
       return function ReminderEditor() {
@@ -1538,7 +1560,7 @@ window.__ModuleLoader__.load({
                 style: on ? S.toggleOn : S.toggle,
                 onClick: toggleOn,
                 disabled: onBusy || on === null,
-                title: t('reminder_hint'),
+                title: t('reminder_toggle_title'),
               },
               on === null ? t('loading') : on ? t('reminder_on') : t('reminder_off'),
             ),
@@ -1585,7 +1607,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** 设置页里那块统计：跟会话头同一个数据源，展开说清上一轮怎么回事。 */
+    /** 设置页里的统计卡：与会话头徽标读同一个接口，显示上一轮的退稿情况。 */
     function createStatsCard(t) {
       return function StatsCard() {
       var state = React.useState({ loading: true, data: null, error: '' })
@@ -1664,7 +1686,7 @@ window.__ModuleLoader__.load({
               if (alive && body && body.ok === true) setStat(body)
             })
             .catch(function () {
-              /* 拿不到就先空着，next tick 再试 */
+              /* 读取失败时先留空，下一次轮询再试 */
             })
         }
         tick()
@@ -1686,7 +1708,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** 设置页那块「不审稿的工作区」：下拉加一个，已选的逐个移出。 */
+    /** 设置页的「不审稿的工作区」卡片：从下拉列表添加一个，已添加的逐个移出。 */
     function createWorkspaceCard(t) {
       return function WorkspaceCard() {
         var state = React.useState({ loading: true, workspaces: [], selected: [], error: '', notice: '', busy: false })
@@ -1849,7 +1871,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** 设置页那张卡：改稿请求走哪条线、哪个模型、想多深。 */
+    /** 设置页的模型选择卡：改稿请求使用哪个提供方、模型和思考强度。 */
     function createConfigCard(t) {
       return function ConfigCard() {
         var state = React.useState({ loading: true, config: null, error: '', notice: '', busy: false })
@@ -1891,7 +1913,7 @@ window.__ModuleLoader__.load({
         var catalog = catalogState[0]
         var setCatalog = catalogState[1]
 
-        // 可选项从 DSH 现读：主程序装了什么，这里下拉就能选什么。
+        // 可选项从 DSH 读取：主程序安装了什么，这里的下拉就能选什么。
         React.useEffect(function () {
           readJson(API_MODELS)
             .then(function (body) {
@@ -1946,10 +1968,11 @@ window.__ModuleLoader__.load({
         var model = typeof cfg.rewriteModel === 'string' ? cfg.rewriteModel : 'deepseek-flash'
         var effort = typeof cfg.rewriteReasoningEffort === 'string' ? cfg.rewriteReasoningEffort : 'low'
         var attempts = typeof cfg.maxAttempts === 'number' ? cfg.maxAttempts : 3
+        var recentTurns = typeof cfg.bypassRecentTurns === 'number' ? cfg.bypassRecentTurns : 2
 
         var MODEL_LABELS = { 'deepseek-flash': t('model_flash'), 'deepseek-v4-pro': t('model_pro') }
 
-        // 目录读不到时也留一条退路：把当前选中的那项自己摆进下拉，别让人对着空列表。
+        // 目录读取失败时仍显示当前选中的那一项，避免下拉列表为空。
         var providers = catalog.providers.length
           ? catalog.providers
           : [{ id: route, label: route, models: [{ id: model, label: model, efforts: [] }] }]
@@ -1969,9 +1992,9 @@ window.__ModuleLoader__.load({
           }
         }
         var efforts = picked.efforts && picked.efforts.length ? picked.efforts : ['off', 'low', 'medium', 'high', 'max']
-        // 档位照 DSH 给的名字摆（Low / High / Max 这种），它没给名字就露 id。
+        // 思考强度的显示名用 DSH 给的名字（如 Low / High / Max），没有名字时显示 id。
         var effortNames = picked.effortNames || {}
-        // 存档里那一档这条模型不认时，下拉上摆模型自己给的默认档，再退到第一档。
+        // 配置里的思考强度这个模型不支持时，下拉显示模型自己的默认档，没有默认档时显示第一档。
         var shownEffort =
           efforts.indexOf(effort) !== -1
             ? effort
@@ -2064,9 +2087,8 @@ window.__ModuleLoader__.load({
                       return item.id
                     }),
                     function (id) {
-                      if (MODEL_LABELS[id]) return MODEL_LABELS[id]
                       var hit = findById(models, id)
-                      return (hit && hit.label) || id
+                      return (hit && hit.label) || MODEL_LABELS[id] || id
                     },
                     pickModel,
                   ),
@@ -2100,6 +2122,26 @@ window.__ModuleLoader__.load({
                     }),
                     h('span', { style: S.meta }, t('config_attempts_hint')),
                   ),
+                  h(
+                    'div',
+                    { style: S.optRow },
+                    h('span', { style: S.optLabel }, t('config_recent_turns_label')),
+                    h('input', {
+                      type: 'number',
+                      min: 0,
+                      max: 20,
+                      step: 1,
+                      style: S.numInput,
+                      value: recentTurns,
+                      disabled: view.busy || view.loading,
+                      onChange: function (event) {
+                        var n = Number.parseInt(event.target.value, 10)
+                        if (!Number.isFinite(n) || n < 0 || n > 20) return
+                        save({ bypassRecentTurns: n })
+                      },
+                    }),
+                    h('span', { style: S.meta }, t('config_recent_turns_hint')),
+                  ),
                   catalog.loading
                     ? h('p', { style: S.meta }, t('config_catalog_loading'))
                     : catalog.providers.length === 0
@@ -2116,16 +2158,6 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** 按路径改表达式树里的一层：[] 是根，[0,2] 是第 0 个分支的第 2 个分支。 */
-    function mapExpr(expr, path, fn) {
-      if (!path.length) return fn(expr)
-      var head = path[0]
-      var rest = path.slice(1)
-      var kids = (expr.children || []).slice()
-      kids[head] = mapExpr(kids[head], rest, fn)
-      return Object.assign({}, expr, { children: kids })
-    }
-
     /** 一个全新的最小单块：包含、全句、一个空关键词。 */
     function blankTerm() {
       return {
@@ -2134,7 +2166,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** 规则页：把规则全摊开，每条拼成一条积木链；上面可以拿话试跑。 */
+    /** 规则页：列出全部规则，每条展开成一串模块；上方可以粘贴文本试跑。 */
     function createRulesPanel(t) {
       function posLabel(position) {
         if (position === 'sentenceHead') return t('rules_pos_head')
@@ -2143,13 +2175,13 @@ window.__ModuleLoader__.load({
         return ''
       }
 
-      /** 一条规则里的元素说成人话：关键词、词表、任意几个字。 */
+      /** 把规则里的一个元素写成说明文字：关键词、词表或通配符。 */
       function itemText(item) {
         if (!item) return '?'
         if (item.kind === 'keyword') return '「' + item.text + '」'
         if (item.kind === 'wordlist') {
           var head = item.words.slice(0, 3).join(' / ')
-          var more = item.words.length > 3 ? ' ' + fill(t('rules_more'), 'n', item.words.length) : ''
+          var more = item.words.length > 3 ? ' ' + fill(t('rules_more'), 'n', item.words.length - 3) : ''
           return (item.label || '词表') + '：' + head + more
         }
         if (item.kind === 'wildcard') {
@@ -2161,7 +2193,7 @@ window.__ModuleLoader__.load({
         return '?'
       }
 
-      /** 把规则表达式摊成一串积木：chip 是块，gap 是口径，arrow 是连接符。 */
+      /** 把规则表达式展开成一串 token：chip 是模块，gap 是判定说明，arrow 是连接符。 */
       function exprTokens(expr) {
         if (!expr) return []
         if (expr.type === 'term') {
@@ -2188,18 +2220,6 @@ window.__ModuleLoader__.load({
         return out
       }
 
-      function rateText(rate) {
-        if (!rate) return ''
-        if (rate.kind === 'count') {
-          var from = rate.min == null ? 0 : rate.min
-          var to = rate.max == null ? '∞' : rate.max
-          return fill(fill(t('rules_rate_count'), 'a', from), 'b', to)
-        }
-        var low = rate.min == null ? 0 : rate.min
-        var high = rate.max == null ? 100 : rate.max
-        return fill(fill(t('rules_rate_percent'), 'a', low), 'b', high)
-      }
-
       function describeItem(item, listSome) {
         if (!item) return ''
         if (item.kind === 'keyword') return '「' + item.text + '」'
@@ -2210,7 +2230,7 @@ window.__ModuleLoader__.load({
               .slice(0, 3)
               .map(function (word) { return '「' + word + '」' })
               .join('')
-            return words.length > 3 ? head + fill(t('rules_desc_wordlist_rest'), 'n', words.length) : head
+            return words.length > 3 ? head + fill(t('rules_desc_wordlist_rest'), 'n', words.length - 3) : head
           }
           var first = words[0] || ''
           return fill(fill(t('rules_desc_wordlist'), 'first', first), 'n', words.length)
@@ -2323,7 +2343,7 @@ window.__ModuleLoader__.load({
         var tokensRef = React.useRef([])
         var uidRef = React.useRef(1)
 
-        /** 生成一个带稳定 uid 的 token，React 列表和拖拽都靠它认人。 */
+        /** 生成一个带固定 uid 的 token，React 列表和拖拽都靠它定位。 */
         function makeToken(seed) {
           var uid = uidRef.current
           uidRef.current += 1
@@ -2383,8 +2403,8 @@ window.__ModuleLoader__.load({
           load()
         }, [])
 
-        /* 拖拽用指针事件自己算，不走浏览器原生 drag：
-           原生 drag 在桌面壳里会被窗口拖动区吃掉，卡片一动不动。 */
+        /* 拖拽用指针事件实现，不使用浏览器原生 drag：
+           原生 drag 在桌面壳里会被窗口拖动区拦截，卡片无法移动。 */
         React.useEffect(function () {
           function clearHover() {
             dragHoverRef.current = null
@@ -2444,7 +2464,7 @@ window.__ModuleLoader__.load({
             document.body.style.cursor = ''
             document.body.style.userSelect = ''
             if (!drag || !drag.active) return
-            // 拖完吞掉这一下 click，别顺手把设置弹窗也点开
+            // 拖拽结束后屏蔽紧随的 click，避免同时打开设置弹窗
             var stop = function (event) {
               event.stopPropagation()
               event.preventDefault()
@@ -2515,14 +2535,6 @@ window.__ModuleLoader__.load({
           )
         }
 
-        function patchExpr(id, fn) {
-          setRules(
-            rules.map(function (item) {
-              return item.id === id ? Object.assign({}, item, { expr: fn(item.expr) }) : item
-            }),
-          )
-        }
-
         /** 改一串 token 里某一个；改完立刻同步 ref，拖拽和暂存读到的都是最新的。 */
         function patchToken(index, fn) {
           var next = tokens.slice()
@@ -2587,7 +2599,7 @@ window.__ModuleLoader__.load({
           })
         }
 
-        /** 一块新的空关键词。 */
+        /** 一个新的空关键词块设置。 */
         function blankSetting() {
           return { direction: 'include', position: 'anywhere', items: [] }
         }
@@ -2609,8 +2621,7 @@ window.__ModuleLoader__.load({
           return out
         }
 
-        /** 把 token 串解析回表达式树，顺手把语法问题攒成 errors。 */
-        /** 发出去之前把多行框里留下的空行收干净。 */
+        /** 保存前清理排除词：去掉首尾空白，丢掉空行。 */
         function cleanRule(rule) {
           var next = Object.assign({}, rule)
           if (Array.isArray(next.exclude)) {
@@ -2639,7 +2650,7 @@ window.__ModuleLoader__.load({
           })
         }
 
-        /** 只看积木串的骨架，一次把结构上的问题全挑出来，不因为头一处断了就停。 */
+        /** 只检查 token 串的结构，一次列出全部结构问题，不在第一处错误处停下。 */
         function checkTokens(tokens) {
           var errors = []
           var stack = []
@@ -2699,6 +2710,7 @@ window.__ModuleLoader__.load({
           return errors
         }
 
+        /** 把 token 串解析回表达式树，语法问题累积到 errors。 */
         function parseTokens(tokens) {
           var i = 0
           var errors = []
@@ -2970,7 +2982,7 @@ window.__ModuleLoader__.load({
             })
         }
 
-        /** 一个下拉框，选项全收在里头，不摊在页面上。 */
+        /** 一个下拉框，选项收在控件内部。 */
         function selectBox(key, value, options, onChange) {
           return h(
             'select',
@@ -3010,31 +3022,7 @@ window.__ModuleLoader__.load({
           return item.min + '~' + item.max + ' 字'
         }
 
-        /** 把一个规则块挪到新位置，同一层里排序。 */
-        function moveChildAt(id, path, from, to) {
-          patchExpr(id, function (expr) {
-            return mapExpr(expr, path, function (node) {
-              var children = (node.children || []).slice()
-              var moved = children.splice(from, 1)[0]
-              children.splice(to, 0, moved)
-              return Object.assign({}, node, { children: children })
-            })
-          })
-        }
-
-        /** 把一个模块挪到新位置，同组内排序。 */
-        function moveItemAt(id, path, from, to) {
-          patchExpr(id, function (expr) {
-            return mapExpr(expr, path, function (node) {
-              var items = (node.setting.items || []).slice()
-              var moved = items.splice(from, 1)[0]
-              items.splice(to, 0, moved)
-              return Object.assign({}, node, { setting: Object.assign({}, node.setting, { items: items }) })
-            })
-          })
-        }
-
-        /** 编辑一张规则：工作区里只摆模块卡，点开才看设置。 */
+        /** 编辑一条规则：编辑区只显示模块卡片，点开后才显示设置。 */
         function renderEditor(rule) {
           var rate = rule.rate || null
           var rateMode = rate == null ? 'none' : rate.kind === 'count' ? 'count' : 'percent'
@@ -3282,6 +3270,7 @@ window.__ModuleLoader__.load({
                     },
                   ),
                 ),
+                h('p', { style: S.ruleHint }, t('rules_pos_hint')),
                 h('div', { style: S.moduleBody }, cards.length ? cards : h('span', { style: S.dropHint }, t('rules_module_empty'))),
                 h(
                   'div',
@@ -3339,9 +3328,11 @@ window.__ModuleLoader__.load({
                 'div',
                 {},
                 h('div', { style: S.editRow }, h('span', { style: S.editLabel }, itemKindLabel(draft))),
+                draft.kind === 'wildcard' ? h('p', { style: S.ruleHint }, t('rules_wild_hint')) : null,
                 draft.kind === 'keyword'
                   ? h('input', {
                       style: Object.assign({}, S.smallInput, { minWidth: 260 }),
+                      placeholder: t('rules_keyword_placeholder'),
                       value: draft.text || '',
                       onChange: function (event) {
                         setItemEdit(
@@ -3372,6 +3363,7 @@ window.__ModuleLoader__.load({
                     : h(
                         'div',
                         { style: S.editRow },
+                        h('span', { style: S.editLabel }, t('rules_wild_min_label')),
                         h('input', {
                           type: 'number',
                           min: 0,
@@ -3388,6 +3380,7 @@ window.__ModuleLoader__.load({
                           },
                         }),
                         h('span', { style: S.editLabel }, '~'),
+                        h('span', { style: S.editLabel }, t('rules_wild_max_label')),
                         h('input', {
                           type: 'number',
                           min: 0,
@@ -3511,6 +3504,7 @@ window.__ModuleLoader__.load({
                       else patchRule(rule.id, { rate: { kind: 'count', min: null, max: null } })
                     },
                   ),
+                  rateMode === 'none' ? null : h('span', { style: S.editLabel }, t('rules_rate_min_label')),
                   rateMode === 'none'
                     ? null
                     : h('input', {
@@ -3526,6 +3520,7 @@ window.__ModuleLoader__.load({
                         },
                       }),
                   rateMode === 'none' ? null : h('span', { style: S.editLabel }, '~'),
+                  rateMode === 'none' ? null : h('span', { style: S.editLabel }, t('rules_rate_max_label')),
                   rateMode === 'none'
                     ? null
                     : h('input', {
@@ -3542,6 +3537,7 @@ window.__ModuleLoader__.load({
                         },
                       }),
                 ),
+                rateMode === 'none' ? null : h('p', { style: S.ruleHint }, t('rules_rate_hint')),
                 h(
                   'div',
                   { style: S.editRow },
@@ -3580,6 +3576,7 @@ window.__ModuleLoader__.load({
             'div',
             { style: S.editBox },
             head,
+            h('p', { style: S.ruleHint }, t('rules_tag_hint')),
             notice ? h('p', { style: S.noticeBox }, notice) : null,
             moreSettings,
             h('p', { style: S.ruleHint }, t('rules_workspace_hint')),
@@ -3669,7 +3666,7 @@ window.__ModuleLoader__.load({
                 rule.severity === 'red' ? t('rules_sev_red') : t('rules_sev_yellow')),
               h('span', { style: S.ruleName }, rule.tag || rule.name || t('rules_new_name')),
               rule.native
-                ? h('span', { style: Object.assign({}, S.ruleRate, { marginLeft: 'auto' }) }, t('rules_native'))
+                ? h('span', { style: Object.assign({}, S.ruleRate, { marginLeft: 'auto' }), title: t('rules_native_hint') }, t('rules_native'))
                 : h(
                     'button',
                     {
